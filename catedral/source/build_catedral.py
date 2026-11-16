@@ -481,252 +481,72 @@ def platform():
         lathe(M, CR, px, -1.82, [(.22, fz(850) + 1.05), (.3, fz(850) + 1.2), (.0, fz(850) + 1.55)], n=8)
 
 
-WN = WH
-WA = W - .75
-ZA = 8.4
-ZE = 12.9
-ZR = 16.5
-ZAI = 10.4
-ZPE = 10.8
-ZPR = 13.9
-YT = 2 * 87 * S
-YC = 37.2
-YE = YC + 1.0
-YP = YE + 10.0
-XP = 6.5
-PITCH = (ZR - ZE) / WN
-BAYS = [3.0 + 4.2 * k for k in range(9)]
-BAYC = [5.1 + 4.2 * k for k in range(8)]
-PORTAL = 4
-
-
-def hole_arch(c, zb, zs, hw):
-    return arch_poly(c, zb, zs, hw, 10)
-
-
-def win_deco(M, fr, face_d, sgn, c, zb, zs, hw, proud=.14, glass_in=.4):
-    outer = arch_poly(c, zb - .2, zs, hw + .36, 12)
-    ext(M, CR, fr, outer, face_d, face_d + sgn * proud, holes=[hole_arch(c, zb, zs, hw)], caps=(False, True))
-    ext(M, GL, fr, hole_arch(c, zb, zs, hw), face_d - sgn * glass_in, face_d - sgn * (glass_in - .05), caps=(False, True))
-    k0 = face_d + sgn * proud
-    if fr is FX:
-        bx(M, CR, min(face_d, face_d + sgn * (proud + .14)), max(face_d, face_d + sgn * (proud + .14)), c - hw - .5, c + hw + .5, zb - .32, zb - .2, skip="")
-        bx(M, CR, min(face_d, face_d + sgn * (proud + .1)), max(face_d, face_d + sgn * (proud + .1)), c - .16, c + .16, zs + hw + .2, zs + hw + .5, skip="")
-    else:
-        bx(M, CR, c - hw - .5, c + hw + .5, min(face_d, face_d + sgn * (proud + .14)), max(face_d, face_d + sgn * (proud + .14)), zb - .32, zb - .2, skip="")
-        bx(M, CR, c - .16, c + .16, min(face_d, face_d + sgn * (proud + .1)), max(face_d, face_d + sgn * (proud + .1)), zs + hw + .2, zs + hw + .5, skip="")
-
-
-def round_deco(M, fr, face_d, sgn, c, zc, r, proud=.14):
-    ext(M, CR, fr, ell(c, zc, r + .38, r + .38, 20), face_d, face_d + sgn * proud, holes=[ell(c, zc, r, r, 20)], caps=(False, True))
-    ext(M, CR, fr, ell(c, zc, r + .18, r + .18, 20), face_d + sgn * proud, face_d + sgn * (proud + .08), holes=[ell(c, zc, r, r, 20)], caps=(False, True))
-    ext(M, GL, fr, ell(c, zc, r, r, 20), face_d - sgn * .4, face_d - sgn * .35, caps=(False, True))
-
-
-def pilx(M, face, sgn, y, zb, zt, w=.8, proud=.4, mat=CR):
-    a, b = sorted((face, face + sgn * proud))
-    bx(M, mat, a, b, y - w / 2, y + w / 2, zb, zt - .4, skip="bt")
-    a2, b2 = sorted((face, face + sgn * (proud + .1)))
-    bx(M, mat, a2, b2, y - w / 2 - .08, y + w / 2 + .08, zt - .4, zt, skip="b")
-
-
-def band_x(M, face, sgn, y0, y1, z0, z1, proud, mat=CR):
-    a, b = sorted((face, face + sgn * proud))
-    bx(M, mat, a, b, y0, y1, z0, z1, skip="bk" if False else "")
-
-
-def buttress(M, face, sgn, y):
-    za = 4.8
-    a, b = sorted((face - sgn * .1, face + sgn * .7))
-    bx(M, AS, a, b, y - .5, y + .5, Z0, za, skip="b")
-    a, b = sorted((face - sgn * .1, face + sgn * .46))
-    bx(M, AS, a, b, y - .42, y + .42, za, ZA - .6, skip="b")
-    prof = [(face - sgn * .1, ZA - .6), (face + sgn * .46, ZA - .6), (face + sgn * .46, ZA - .45), (face - sgn * .1, ZA + .15)]
-    ext(M, CR, FY, prof, y - .46, y + .46)
-    prof2 = [(face - sgn * .1, za), (face + sgn * .7, za), (face + sgn * .7, za + .15), (face + sgn * .46, za + .35), (face - sgn * .1, za + .35)]
-    ext(M, CR, FY, prof2, y - .54, y + .54)
-
-
-def side_portal(M, sg, c):
-    face = sg * WA
-    zs = 4.9
-    hw = 1.0
-    ext(M, CR, FX, arch_ring_pts(c, zs, hw, hw + .42, 14), face, face + sg * .16, caps=(False, True))
-    ext(M, CR, FX, arch_ring_pts(c, zs, hw + .42, hw + .62, 14), face, face + sg * .09, caps=(False, True))
-    for k in range(7):
-        a0 = PI - PI * k / 7 - .02
-        a1 = PI - PI * (k + 1) / 7 + .02
-        r1, r2 = hw + .42, hw + .62
-        pts = [(c + r1 * math.cos(a0), zs + r1 * math.sin(a0)), (c + r2 * math.cos(a0), zs + r2 * math.sin(a0)),
-               (c + r2 * math.cos(a1), zs + r2 * math.sin(a1)), (c + r1 * math.cos(a1), zs + r1 * math.sin(a1))]
-        ext(M, CR if k % 2 else AS, FX, pts, face, face + sg * (.17 if k % 2 else .13), caps=(False, True))
-    for s2 in (-1, 1):
-        a, b = sorted((c + s2 * hw, c + s2 * (hw + .62)))
-        bx(M, CR, *sorted((face, face + sg * .2)), a, b, Z0, zs, skip="")
-    xa, xb = sorted((face - sg * .35, face - sg * .55))
-    for s2 in (-1, 1):
-        a, b = sorted((c + s2 * .02, c + s2 * hw))
-        bx(M, WO, xa, xb, a, b, Z0, zs, skip="")
-        mid = (a + b) / 2
-        for (z0, z1) in ((Z0 + .3, Z0 + 1.5), (Z0 + 1.7, zs - .25)):
-            xa2, xb2 = sorted((face - sg * .35, face - sg * .27))
-            bx(M, WO, xa2, xb2, mid - .38, mid + .38, z0, z1)
-    nf = 7
-    for k in range(nf):
-        a0 = PI - PI * k / nf
-        a1 = PI - PI * (k + 1) / nf
-        pts = [(c + .15 * math.cos(a0), zs + .15 * math.sin(a0)), (c + hw * math.cos(a0), zs + hw * math.sin(a0)),
-               (c + hw * math.cos(a1), zs + hw * math.sin(a1)), (c + .15 * math.cos(a1), zs + .15 * math.sin(a1))]
-        ext(M, WO, FX, pts, face - sg * .55, face - sg * (.35 if k % 2 == 0 else .27), caps=(False, True))
-    bx(M, DS, *sorted((face + sg * .7, face - sg * .5)), c - hw - .62, c + hw + .62, Z0 - .03, Z0 + .08, skip="b")
-
-
-def modillions(M, face, sg, y0, y1, zt, step=.9):
-    y = y0 + .45
-    a, b = sorted((face, face + sg * .5))
-    while y < y1 - .3:
-        bx(M, CR, a, b, y - .16, y + .16, zt - .62, zt - .36, skip="bt")
-        y += step
+# ------------------------------------------------------------------ body (inferred, plain)
+WB = 12.5
+ZW = 10.4
+YE = 44.0
+XE = 12.95
+ZR = 15.2
+ZEV = 10.4
+SLOPE = (ZR - ZEV) / XE
+ROOF_T = .28
+RY0 = T - .3
+RY1 = YE + .5
+RYR = RY1 - XE
 
 
 def body_stage():
     M = "NAVE"
     bx(M, AS, -W - .35, W + .35, 0, T + .4, 0, Z0, skip="fb")
-    bx(M, AS, -WA - .4, WA + .4, T, YE + .35, 0, Z0, skip="fb")
-    bx(M, AS, -XP - .35, XP + .35, YE, YP + .35, 0, Z0, skip="b")
-    for sg in (-1, 1):
-        face = sg * WA
-        door_c = BAYC[PORTAL]
-        wins = [(c, 3.3, 5.7, .75) for k, c in enumerate(BAYC) if k != PORTAL]
-        zsd = 4.9
-        hwd = 1.0
-        outline = [(T, Z0), (door_c - hwd, Z0), (door_c - hwd, zsd)] + arc_pts(door_c, zsd, hwd, 14)[1:-1] + [(door_c + hwd, zsd), (door_c + hwd, Z0), (YC, Z0), (YC, ZA), (T, ZA)]
-        d0, d1 = (face, face - sg * 1.0)
-        ext(M, AS, FX, outline, min(d0, d1), max(d0, d1), holes=[hole_arch(c, zb, zs, hw) for c, zb, zs, hw in wins])
-        for c, zb, zs, hw in wins:
-            win_deco(M, FX, face, sg, c, zb, zs, hw)
-        side_portal(M, sg, door_c)
-        for y in BAYS:
-            buttress(M, face, sg, y)
-        a, b = sorted((face - sg * .1, face + sg * .5))
-        bx(M, CR, a, b, T, YE, ZA - .35, ZA, skip="b")
-        modillions(M, face, sg, T, YE, ZA, step=1.05)
-        a, b = sorted((face - sg * .1, face + sg * .6))
-        bx(M, CR, a, b, T, YE, ZA, ZA + .12, skip="b")
-        bx(M, CR, *sorted((face, face + sg * .14)), T, YE, Z0, Z0 + .38, skip="b")
-
-        face = sg * WN
-        wins = [(c, 10.9, 11.8, .55) for c in BAYC[1:]]
-        d0, d1 = (face, face - sg * 1.0)
-        ext(M, AS, FX, rect(YT, YC + 1.0, 9.4, ZE), min(d0, d1), max(d0, d1), holes=[hole_arch(c, zb, zs, hw) for c, zb, zs, hw in wins])
-        for c, zb, zs, hw in wins:
-            win_deco(M, FX, face, sg, c, zb, zs, hw, proud=.12)
-        for y in BAYS[1:]:
-            pilx(M, face, sg, y, 9.6, ZE, w=.8, proud=.4)
-        a, b = sorted((face - sg * .1, face + sg * .55))
-        bx(M, CR, a, b, YT, YE, ZE - .36, ZE, skip="b")
-        modillions(M, face, sg, YT, YE, ZE, step=1.05)
-        a, b = sorted((face - sg * .1, face + sg * .65))
-        bx(M, CR, a, b, YT, YE, ZE, ZE + .14, skip="b")
-
-        endp = [(sg * (XP - .2), Z0), (sg * WA, Z0), (sg * WA, ZA + .1), (sg * WN, ZAI), (sg * (XP - .2), ZAI)]
-        ext(M, AS, FY, endp, YC, YE, holes=[hole_arch(sg * 10.2, 3.3, 5.7, .7)])
-        win_deco(M, FY, YE, 1, sg * 10.2, 3.3, 5.7, .7)
-        bx(M, CR, sg * (WA - .45) - .5, sg * (WA - .45) + .5, YE, YE + .4, Z0, ZA - .4, skip="bt")
-
-    ext(M, AS, FY, [(-WN, 9.6), (WN, 9.6), (WN, ZE), (0, ZR), (-WN, ZE)], YC, YE, holes=[ell(0, 14.3, .75, .75, 16)])
-    round_deco(M, FY, YE, 1, 0, 14.3, .75)
-    rake = [(-WN - .1, ZE + .05), (0, ZR + .05), (WN + .1, ZE + .05)]
-    pr = rake + [(p[0], p[1] + .3) for p in reversed(rake)]
-    ext(M, CR, FY, pr, YE + .3, YE - .6)
-
-    for sg in (-1, 1):
-        face = sg * XP
-        yw = (YE + YP) / 2
-        d0, d1 = (face, face - sg * 1.0)
-        ext(M, AS, FX, rect(YE, YP, Z0, ZPE), min(d0, d1), max(d0, d1), holes=[hole_arch(yw, 3.6, 7.0, .85)])
-        win_deco(M, FX, face, sg, yw, 3.6, 7.0, .85)
-        for y in (YE + .5, yw - 2.9, yw + 2.9, YP - .5):
-            pilx(M, face, sg, y, Z0, ZPE, w=1.0 if y in (YE + .5, YP - .5) else .8, proud=.4)
-        a, b = sorted((face - sg * .1, face + sg * .55))
-        bx(M, CR, a, b, YE, YP, ZPE - .36, ZPE, skip="b")
-        bx(M, CR, *sorted((face, face + sg * .14)), YE, YP, Z0, Z0 + .38, skip="b")
-    rear = [(-XP, Z0), (XP, Z0), (XP, ZPE), (0, ZPR), (-XP, ZPE)]
-    ext(M, AS, FY, rear, YP - 1.0, YP, holes=[hole_arch(0, 3.4, 7.2, 1.1), hole_arch(-3.7, 4.0, 6.8, .6), hole_arch(3.7, 4.0, 6.8, .6), ell(0, 11.9, .7, .7, 16)])
-    win_deco(M, FY, YP, 1, 0, 3.4, 7.2, 1.1, proud=.16)
-    win_deco(M, FY, YP, 1, -3.7, 4.0, 6.8, .6)
-    win_deco(M, FY, YP, 1, 3.7, 4.0, 6.8, .6)
-    round_deco(M, FY, YP, 1, 0, 11.9, .7)
-    for x in (-XP + .45, XP - .45):
-        bx(M, CR, x - .5, x + .5, YP, YP + .4, Z0, ZPE - .4, skip="bt")
-    bx(M, CR, -XP, XP, YP, YP + .5, ZPE - .36, ZPE, skip="b")
-    bx(M, CR, -XP, XP, YP, YP + .14, Z0, Z0 + .38, skip="b")
-    rake = [(-XP - .1, ZPE + .05), (0, ZPR + .05), (XP + .1, ZPE + .05)]
-    pr = rake + [(p[0], p[1] + .28) for p in reversed(rake)]
-    ext(M, CR, FY, pr, YP + .3, YP - .6)
-
-    for (cx, cy, cz) in ((0, YE - .2, ZR + .25), (0, YP - .3, ZPR + .25)):
-        bx(M, BZ, cx - .06, cx + .06, cy - .06, cy + .06, cz, cz + 1.4)
-        bx(M, BZ, cx - .4, cx + .4, cy - .05, cy + .05, cz + .8, cz + .92)
-        bx(M, BZ, cx - .22, cx + .22, cy - .04, cy + .04, cz + 1.1, cz + 1.2)
-    for sg in (-1, 1):
-        lathe(M, CR, sg * (WN + .05), YE - .3, [(.28, ZE - .05), (.22, ZE + .1), (.3, ZE + .3), (.0, ZE + .62)], n=8)
-        lathe(M, CR, sg * (XP + .05), YP - .3, [(.26, ZPE - .05), (.2, ZPE + .1), (.28, ZPE + .28), (.0, ZPE + .58)], n=8)
+    bx(M, AS, -WB, WB, T, YE, 0, ZW, skip="fb")
     roofs()
-    sanctuary_dome()
 
 
-def roof_prism(M, profile_top, t, y0, y1, fr=FY, swap=False):
-    top = profile_top
-    bot = [(p[0], p[1] - t) for p in reversed(top)]
-    ext(M, RT, fr, top + bot, y0, y1, swap=swap)
+def hip_roof(M, mat, y0, y1, yr, xe, zr, ze, t):
+    top = {
+        "A": (-xe, y0, ze), "B": (0, y0, zr), "C": (xe, y0, ze),
+        "D": (xe, y1, ze), "E": (-xe, y1, ze), "R": (0, yr, zr),
+    }
+    bot = {k: (v[0], v[1], v[2] - t) for k, v in top.items()}
+    b = buf(M, mat)
+    s = (zr - ze) / xe
+    add_face(b, [top["A"], top["B"], top["R"], top["E"]], desired=(-s, 0, 1))
+    add_face(b, [top["B"], top["C"], top["D"], top["R"]], desired=(s, 0, 1))
+    add_face(b, [top["E"], top["R"], top["D"]], desired=(0, s, 1))
+    add_face(b, [bot["A"], bot["B"], bot["R"], bot["E"]], desired=(s, 0, -1))
+    add_face(b, [bot["B"], bot["C"], bot["D"], bot["R"]], desired=(-s, 0, -1))
+    add_face(b, [bot["E"], bot["R"], bot["D"]], desired=(0, -s, -1))
+    add_face(b, [top["A"], top["B"], top["C"], bot["C"], bot["B"], bot["A"]], desired=(0, -1, 0))
+    add_face(b, [top["A"], top["E"], bot["E"], bot["A"]], desired=(-1, 0, 0))
+    add_face(b, [top["C"], top["D"], bot["D"], bot["C"]], desired=(1, 0, 0))
+    add_face(b, [top["D"], top["E"], bot["E"], bot["D"]], desired=(0, 1, 0))
+
+
+def roof_vent(M, yc):
+    n = Vector((-SLOPE, 0, 1)).normalized()
+    u = Vector((1, 0, SLOPE)).normalized()
+    along0 = 1.0
+    h = 1.9
+    w = 2.2
+    O = Vector((0, 0, ZR)) - u * (along0 + h)
+    fr = Fr(O, (0, 1, 0), u, n)
+    x0, x1 = yc - w / 2, yc + w / 2
+    ext(M, DS, fr, rect(x0, x1, 0, h), 0.0, .05, caps=(False, True))
+    fw = .1
+    ext(M, CR, fr, rect(x0, x1, 0, h), 0.0, .14, holes=[rect(x0 + fw, x1 - fw, fw, h - fw)], caps=(False, True))
+    k = 5
+    for i in range(k):
+        z0 = fw + (i + .3) * (h - 2 * fw) / k
+        ext(M, CR, fr, rect(x0 + fw, x1 - fw, z0, z0 + .09), .02, .1, caps=(False, True))
 
 
 def roofs():
     M = "ROOF"
-    ov = .75
-    xe = WN + ov
-    ze = ZE - PITCH * ov
-    t = .28
-    roof_prism(M, [(-xe, ze), (0, ZR), (xe, ze)], t, YT, YE + .55)
-    xs = 2.6
-    zs_ = ZR - PITCH * xs
-    roof_prism(M, [(-xs, zs_), (0, ZR), (xs, zs_)], t, T, YT + .1)
-    bx(M, RT, -.3, .3, T, YE + .55, ZR - .06, ZR + .22, skip="b")
-    for sg in (-1, 1):
-        xo = sg * (WA + .6)
-        xi = sg * WN
-        top = [(xo, ZA - .7), (xi, ZAI)]
-        thick = [(xi, ZAI - t), (xo, ZA - .7 - t)]
-        ext(M, RT, FY, top + thick, T - .3, YE + .4)
-    xp = XP + ov
-    pitch_p = (ZPR - ZPE) / XP
-    zp = ZPE - pitch_p * ov
-    roof_prism(M, [(-xp, zp), (0, ZPR), (xp, zp)], t, YE - .1, YP + .6)
-    bx(M, RT, -.28, .28, YE, YP + .6, ZPR - .06, ZPR + .2, skip="b")
+    hip_roof(M, RT, RY0, RY1, RYR, XE, ZR, ZEV, ROOF_T)
+    bx(M, RT, -.28, .28, RY0, RYR, ZR - .06, ZR + .16, skip="b")
+    for yc in (RYR - 6.2, RYR - 9.0):
+        roof_vent(M, yc)
 
-
-def sanctuary_dome():
-    M = "SANCTUARY"
-    cx, cy = 0.0, YE + 5.0
-    r = 3.3
-    z0 = 12.4
-    z1 = 16.0
-    n = 16
-    lathe(M, WD, cx, cy, [(r, z0), (r, z1)], n=n, cap1=False)
-    lathe(M, WD, cx, cy, [(r + .22, z1 - .35), (r + .22, z1), (r, z1)], n=n)
-    hh = 1.75
-    prof = [(r, z1)] + [(r * math.cos(PI / 2 * k / 6), z1 + hh * math.sin(PI / 2 * k / 6)) for k in range(1, 7)]
-    lathe(M, WD, cx, cy, prof, n=n)
-    for k in range(8):
-        a = 2 * PI * (k + .5) / 8
-        fr = radial_frame(cx, cy, a, r)
-        ext(M, GL, fr, arch_poly(0, 13.7, 14.9, .42, 8), -.04, 0.0, caps=(False, True))
-        ext(M, CR, fr, arch_poly(0, 13.55, 14.9, .72, 10), -.02, .12, holes=[arch_poly(0, 13.7, 14.9, .42, 8)], caps=(False, True))
-    for k in range(8):
-        a = 2 * PI * k / 8
-        px, py = cx + (r + .05) * math.cos(a), cy + (r + .05) * math.sin(a)
-        bx(M, CR, px - .12, px + .12, py - .12, py + .12, z0 + 1.3, z1 - .3, skip="bt")
 
 
 def facade_stage():

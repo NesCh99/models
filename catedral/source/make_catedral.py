@@ -101,7 +101,7 @@ r1 = 1400 if HI else 900
 if "front" in views:
     render_view("catedral-front", (0, -100, 14.5), (0, 0, 14.5), 31, (r1, r1), q)
 if "side" in views:
-    render_view("catedral-side", (-100, 24.5, 14.5), (0, 24.5, 14.5), 62, (r1 * 2, r1), q)
+    render_view("catedral-side", (-100, 22.5, 14.5), (0, 22.5, 14.5), 62, (r1 * 2, r1), q)
 if "back" in views:
     render_view("catedral-back", (0, 120, 14.5), (0, 24.5, 14.5), 40, (r1, r1), q)
 if "persp" in views:
