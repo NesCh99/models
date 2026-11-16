@@ -28,7 +28,7 @@ Not Gothic — rounded arches, classical columns, ashlar stone, white clock towe
 
 - Clean hierarchy: `LOMA_DE_QUITO_ROOT` → architectural collections → joined material batches
 - Reversible `V3_Details` layer for additional ornament
-- Dual-layered terracotta roof: central gable, white clerestory, and lower aisle roofs
+- Dual-layered terracotta roof using the same stylized tile map as Catedral (`M_Roof_Tile` / `roof_tile.png`)
 - Square white clock tower and octagonal rear drum, both with white ribbed domes
 - Detailed straight right elevation; intentionally flat left wall
 - Eight packed PBR materials with albedo, tangent normal, and roughness maps
