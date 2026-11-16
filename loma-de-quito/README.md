@@ -27,9 +27,11 @@ Not Gothic — rounded arches, classical columns, ashlar stone, white clock towe
 ## Notes
 
 - Clean hierarchy: `LOMA_DE_QUITO_ROOT` → architectural collections → joined material batches
+- Reversible `V3_Details` layer for additional ornament
 - Dual-layered terracotta roof: central gable, white clerestory, and lower aisle roofs
 - Square white clock tower and octagonal rear drum, both with white ribbed domes
 - Detailed straight right elevation; intentionally flat left wall
-- Materials: ashlar, dark foundation stone, terracotta, white plaster, slate trim, wood, glass, metal
+- Eight packed PBR materials with albedo, tangent normal, and roughness maps
+- Detailed door panels/fanlight, dentils, window colonnettes, roof caps, drainage, balustrade, dome vents, and lantern trim
 - No ground / streets / environment geometry
-- Budget: 27 meshes, 17,722 tris, 8 materials
+- Budget: 33 meshes, 37,498 tris, 8 materials
