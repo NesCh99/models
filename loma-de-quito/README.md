@@ -9,7 +9,7 @@ Not Gothic — rounded arches, classical columns, ashlar stone, white clock towe
 | --- | --- |
 | `loma-de-quito.blend` | Blender source |
 | `loma-de-quito.glb` | glTF binary for Unity / real-time (Y-up, no cameras/lights) |
-| `loma-de-quito-front.png` | Front orthographic render |
+| `loma-de-quito-front.png` | Low-angle front render (~2 m camera height) |
 | `loma-de-quito-side.png` | Right-side orthographic render |
 | `loma-de-quito-back.png` | Back orthographic render |
 | `loma-de-quito-perspective.png` | Perspective render |
@@ -22,10 +22,14 @@ Not Gothic — rounded arches, classical columns, ashlar stone, white clock towe
 | `references/front.png` | Front facade |
 | `references/right-side.png` | Right elevation |
 | `references/back.png` | Rear (church only; ignore perimeter wall / Calle Junín / utilities) |
+| `references/aerial-front-right.png` | Front-right drone view: dual roofs and both domes |
 
 ## Notes
 
-- Clean hierarchy: `CHURCH_ROOT` → module empties → joined material batches
-- Materials: ashlar stone, dark stone, white plaster, trim, wood, glass, dark dome, metal
+- Clean hierarchy: `LOMA_DE_QUITO_ROOT` → architectural collections → joined material batches
+- Dual-layered terracotta roof: central gable, white clerestory, and lower aisle roofs
+- Square white clock tower and octagonal rear drum, both with white ribbed domes
+- Detailed straight right elevation; intentionally flat left wall
+- Materials: ashlar, dark foundation stone, terracotta, white plaster, slate trim, wood, glass, metal
 - No ground / streets / environment geometry
-- Budget: 21 meshes, ~9k tris, 8 materials (well under 150 / 25–40k target)
+- Budget: 27 meshes, 17,722 tris, 8 materials
