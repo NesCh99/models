@@ -1,0 +1,302 @@
+{
+  "version": 1,
+  "unit": "m",
+  "upAxis": "Y",
+  "frontAxis": "+Z",
+  "models": [
+    {
+      "id": "catedral",
+      "name": "Catedral de Riobamba",
+      "description": "Miniatura de la Catedral de Riobamba. Fachada de sillería barroco-renacentista, torres de ladrillo con cúpulas blancas y una cubierta a cuatro aguas de teja.",
+      "file": "models/catedral/model.glb",
+      "preview": "models/catedral/preview.jpg",
+      "version": 1,
+      "size": 3998700,
+      "sha256": "f5f6b28adbccb1053a02be054bb13348558906c8035a5bb9e0d261af7078db7c",
+      "dimensions": {
+        "width": 26.8,
+        "height": 28.481,
+        "depth": 51.4,
+        "unit": "m"
+      },
+      "bounds": {
+        "min": {
+          "x": -13.4,
+          "y": 0.0,
+          "z": -44.5
+        },
+        "max": {
+          "x": 13.4,
+          "y": 28.481,
+          "z": 6.9
+        }
+      },
+      "triangles": 22888,
+      "meshes": 27,
+      "materials": [
+        "M_Ashlar_Stone",
+        "M_Carved_Relief",
+        "M_Dark_Stone",
+        "M_Glass_Dark",
+        "M_Wood_Door",
+        "M_Roof_Tile",
+        "M_Brick_Terracotta",
+        "M_Bronze_Dark",
+        "M_White_Dome"
+      ],
+      "textures": {
+        "count": 3,
+        "embedded": true,
+        "maxResolution": 1024,
+        "resolutions": [
+          {
+            "width": 1024,
+            "height": 1024
+          },
+          {
+            "width": 512,
+            "height": 512
+          },
+          {
+            "width": 512,
+            "height": 512
+          }
+        ]
+      },
+      "orientation": {
+        "up": "Y",
+        "front": "+Z",
+        "unit": "m",
+        "scale": 1
+      },
+      "source": {
+        "blend": "catedral/catedral.blend",
+        "generator": "catedral/source/make_catedral.py"
+      },
+      "previewSize": 84944,
+      "extensionsUsed": [],
+      "asset": {
+        "generator": "Khronos glTF Blender I/O v5.2.42",
+        "version": "2.0"
+      }
+    },
+    {
+      "id": "concepcion",
+      "name": "Iglesia de la Concepción",
+      "description": "Miniatura neogótica de la Iglesia de la Concepción (Riobamba). Torres, arcos ojivales, ladrillo visto y cubierta de teja.",
+      "file": "models/concepcion/model.glb",
+      "preview": "models/concepcion/preview.jpg",
+      "version": 1,
+      "size": 1865064,
+      "sha256": "a8e878c31a70b0f7d790a0c62120c8119377b6e80926e7b5e920eefe0aeac89a",
+      "dimensions": {
+        "width": 27.3,
+        "height": 30.625,
+        "depth": 55.565,
+        "unit": "m"
+      },
+      "bounds": {
+        "min": {
+          "x": -14.8,
+          "y": 0.0,
+          "z": -25.725
+        },
+        "max": {
+          "x": 12.5,
+          "y": 30.625,
+          "z": 29.84
+        }
+      },
+      "triangles": 29676,
+      "meshes": 33,
+      "materials": [
+        "M_Base_Stone",
+        "M_Brick_Highlight",
+        "M_Brick_Warm_Red",
+        "M_Gothic_Trim",
+        "M_Lead_Cames",
+        "M_Lead_Glass",
+        "M_Painted_Doors",
+        "M_Roof_Tile"
+      ],
+      "textures": {
+        "count": 3,
+        "embedded": true,
+        "maxResolution": 512,
+        "resolutions": [
+          {
+            "width": 512,
+            "height": 512
+          },
+          {
+            "width": 512,
+            "height": 512
+          },
+          {
+            "width": 512,
+            "height": 512
+          }
+        ]
+      },
+      "orientation": {
+        "up": "Y",
+        "front": "+Z",
+        "unit": "m",
+        "scale": 1
+      },
+      "source": {
+        "blend": "concepcion/concepcion.blend",
+        "generator": null
+      },
+      "previewSize": 106174,
+      "extensionsUsed": [
+        "KHR_texture_transform"
+      ],
+      "asset": {
+        "generator": "Khronos glTF Blender I/O v5.2.42",
+        "version": "2.0"
+      }
+    },
+    {
+      "id": "loma-de-quito",
+      "name": "Loma de Quito",
+      "description": "Miniatura neoclásica y barroca de la iglesia de Loma de Quito (Riobamba). Torre-reloj blanca, cúpula posterior, fachada de sillería y cubierta de teja a dos aguas.",
+      "file": "models/loma-de-quito/model.glb",
+      "preview": "models/loma-de-quito/preview.jpg",
+      "version": 1,
+      "size": 3794520,
+      "sha256": "e4983cb734d6a21f34ebd318e783639b90123bc80a584000c239c2d78cbe40ba",
+      "dimensions": {
+        "width": 18.6,
+        "height": 31.562,
+        "depth": 40.26,
+        "unit": "m"
+      },
+      "bounds": {
+        "min": {
+          "x": -9.3,
+          "y": 0.0,
+          "z": -20.9
+        },
+        "max": {
+          "x": 9.3,
+          "y": 31.562,
+          "z": 19.36
+        }
+      },
+      "triangles": 37498,
+      "meshes": 33,
+      "materials": [
+        "M_Ashlar_Grey_Beige",
+        "M_Dark_Foundation_Stone",
+        "M_Slate_Grey_Trim",
+        "M_White_Plaster",
+        "M_Dark_Wood_Louvers",
+        "M_Stained_Glass",
+        "M_Dark_Metal",
+        "M_Terracotta_Roof"
+      ],
+      "textures": {
+        "count": 19,
+        "embedded": true,
+        "maxResolution": 1024,
+        "resolutions": [
+          {
+            "width": 1024,
+            "height": 1024
+          },
+          {
+            "width": 512,
+            "height": 512
+          },
+          {
+            "width": 1024,
+            "height": 1024
+          },
+          {
+            "width": 512,
+            "height": 512
+          },
+          {
+            "width": 256,
+            "height": 256
+          },
+          {
+            "width": 512,
+            "height": 512
+          },
+          {
+            "width": 512,
+            "height": 512
+          },
+          {
+            "width": 512,
+            "height": 512
+          },
+          {
+            "width": 512,
+            "height": 512
+          },
+          {
+            "width": 512,
+            "height": 512
+          },
+          {
+            "width": 256,
+            "height": 256
+          },
+          {
+            "width": 512,
+            "height": 512
+          },
+          {
+            "width": 512,
+            "height": 512
+          },
+          {
+            "width": 256,
+            "height": 256
+          },
+          {
+            "width": 512,
+            "height": 512
+          },
+          {
+            "width": 512,
+            "height": 512
+          },
+          {
+            "width": 256,
+            "height": 256
+          },
+          {
+            "width": 512,
+            "height": 512
+          },
+          {
+            "width": 512,
+            "height": 512
+          }
+        ]
+      },
+      "orientation": {
+        "up": "Y",
+        "front": "+Z",
+        "unit": "m",
+        "scale": 1
+      },
+      "source": {
+        "blend": "loma-de-quito/loma-de-quito.blend",
+        "generator": null
+      },
+      "previewSize": 68066,
+      "extensionsUsed": [
+        "KHR_texture_transform"
+      ],
+      "asset": {
+        "generator": "Khronos glTF Blender I/O v5.2.42",
+        "version": "2.0"
+      }
+    }
+  ]
+}

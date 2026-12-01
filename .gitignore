@@ -2,3 +2,6 @@
 *.blend1
 *.blend2
 .tmp/
+__pycache__/
+*.pyc
+catedral/source/textures/
