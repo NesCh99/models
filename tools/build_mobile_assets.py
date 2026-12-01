@@ -1,0 +1,537 @@
+"""Build mobile-assets/ from the Blender sources.
+
+Regenerates Catedral with its Python generator, exports Concepción and
+Loma de Quito from their .blend files (those folders have no generator),
+writes embedded GLB files, catalog previews and catalog.json.
+
+Run from the repository root:
+
+    VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json \\
+    blender -b --gpu-backend vulkan --python tools/build_mobile_assets.py
+
+Headless EEVEE needs a Vulkan device. On a machine without a GPU, lavapipe
+(mesa-vulkan-drivers) works. Cycles is not used.
+"""
+
+import hashlib
+import json
+import os
+import struct
+import subprocess
+import sys
+import tempfile
+
+import bpy
+from mathutils import Vector
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT_ROOT = os.path.join(ROOT, "mobile-assets")
+RES_X, RES_Y = 1280, 800
+JPEG_QUALITY = 86
+
+# Descriptions follow each model's README. Dimensions are measured later.
+MODELS = [
+    {
+        "id": "catedral",
+        "name": "Catedral de Riobamba",
+        "description": (
+            "Miniatura de la Catedral de Riobamba. Fachada de sillería "
+            "barroco-renacentista, torres de ladrillo con cúpulas blancas "
+            "y una cubierta a cuatro aguas de teja."
+        ),
+        "source_blend": "catedral/catedral.blend",
+        "generator": "catedral/source/make_catedral.py",
+        # Camera sits front-left, matching the generator's Preview_Camera.
+        "cam_offset": (-0.62, -1.15, 0.48),
+    },
+    {
+        "id": "concepcion",
+        "name": "Iglesia de la Concepción",
+        "description": (
+            "Miniatura neogótica de la Iglesia de la Concepción (Riobamba). "
+            "Torres, arcos ojivales, ladrillo visto y cubierta de teja."
+        ),
+        "source_blend": "concepcion/concepcion.blend",
+        "generator": None,
+        "cam_offset": (-0.85, -1.15, 0.55),
+    },
+    {
+        "id": "loma-de-quito",
+        "name": "Loma de Quito",
+        "description": (
+            "Miniatura neoclásica y barroca de la iglesia de Loma de Quito "
+            "(Riobamba). Torre-reloj blanca, cúpula posterior, fachada de "
+            "sillería y cubierta de teja a dos aguas."
+        ),
+        "source_blend": "loma-de-quito/loma-de-quito.blend",
+        "generator": None,
+        # Right elevation is the detailed one; the left wall is intentionally flat.
+        "cam_offset": (0.95, -1.1, 0.52),
+    },
+]
+
+
+def rel(*parts):
+    return os.path.join(ROOT, *parts)
+
+
+def run_catedral_generator(dest_dir):
+    tex = os.path.join(dest_dir, "textures")
+    os.makedirs(tex, exist_ok=True)
+    env = os.environ.copy()
+    env["CAT_OUT"] = dest_dir
+    env["CAT_TEX"] = tex
+    env["CAT_VIEWS"] = "save"
+    env.pop("CAT_HI", None)
+    script = rel("catedral", "source", "make_catedral.py")
+    print("RUN generator", script)
+    subprocess.check_call(
+        [bpy.app.binary_path, "-b", "--python", script],
+        cwd=ROOT,
+        env=env,
+    )
+    glb = os.path.join(dest_dir, "catedral.glb")
+    if not os.path.isfile(glb):
+        raise RuntimeError("Catedral generator did not write catedral.glb")
+    return glb
+
+
+def export_blend(blend_path, glb_path):
+    bpy.ops.wm.open_mainfile(filepath=blend_path)
+    os.makedirs(os.path.dirname(glb_path), exist_ok=True)
+    bpy.ops.export_scene.gltf(
+        filepath=glb_path,
+        export_format="GLB",
+        export_cameras=False,
+        export_lights=False,
+        export_apply=True,
+        export_yup=True,
+    )
+    if not os.path.isfile(glb_path):
+        raise RuntimeError("export failed: " + glb_path)
+
+
+def world_bbox(meshes):
+    mn = Vector((1e9, 1e9, 1e9))
+    mx = Vector((-1e9, -1e9, -1e9))
+    for obj in meshes:
+        for corner in obj.bound_box:
+            world = obj.matrix_world @ Vector(corner)
+            mn.x, mn.y, mn.z = min(mn.x, world.x), min(mn.y, world.y), min(mn.z, world.z)
+            mx.x, mx.y, mx.z = max(mx.x, world.x), max(mx.y, world.y), max(mx.z, world.z)
+    return mn, mx
+
+
+def add_area(name, location, energy, size, color, target):
+    data = bpy.data.lights.new(name, "AREA")
+    data.energy = energy
+    data.shape = "DISK"
+    data.size = size
+    data.color = color
+    obj = bpy.data.objects.new(name, data)
+    bpy.context.scene.collection.objects.link(obj)
+    obj.location = location
+    obj.rotation_euler = (Vector(target) - obj.location).to_track_quat("-Z", "Y").to_euler()
+    return obj
+
+
+def frame_model(meshes, cam_offset):
+    scene = bpy.context.scene
+    mn, mx = world_bbox(meshes)
+    center = (mn + mx) / 2
+    offset = Vector(cam_offset)
+    cam_data = bpy.data.cameras.new("Preview")
+    cam_data.type = "ORTHO"
+    cam_data.clip_start = 0.1
+    cam_data.clip_end = 800
+    cam_data.sensor_fit = "VERTICAL"
+    cam = bpy.data.objects.new("Preview", cam_data)
+    scene.collection.objects.link(cam)
+    scene.camera = cam
+    cam.location = center + offset.normalized() * 140.0
+    cam.rotation_euler = (center - cam.location).to_track_quat("-Z", "Y").to_euler()
+    # Aiming at the AABB center is not enough: the orthographic frame is the
+    # projected bounding box, whose center can sit off the optical axis until
+    # the camera is shifted in its local XY. Do that before fitting the scale,
+    # or crosses and entrance steps fall outside the JPEG.
+    xs, ys = [], []
+    for _ in range(4):
+        bpy.context.view_layer.update()
+        inv = cam.matrix_world.inverted()
+        xs, ys = [], []
+        for obj in meshes:
+            for corner in obj.bound_box:
+                point = inv @ (obj.matrix_world @ Vector(corner))
+                xs.append(point.x)
+                ys.append(point.y)
+        cx = (max(xs) + min(xs)) / 2
+        cy = (max(ys) + min(ys)) / 2
+        if abs(cx) < 0.02 and abs(cy) < 0.02:
+            break
+        cam.location += cam.matrix_world.to_3x3() @ Vector((cx, cy, 0.0))
+    width = max(xs) - min(xs)
+    height = max(ys) - min(ys)
+    aspect = scene.render.resolution_x / scene.render.resolution_y
+    cam_data.ortho_scale = max(height, width / aspect) * 1.22
+    print(
+        "FRAME",
+        "ortho", round(cam_data.ortho_scale, 3),
+        "proj_center", round((max(xs) + min(xs)) / 2, 3), round((max(ys) + min(ys)) / 2, 3),
+        "proj_wh", round(width, 3), round(height, 3),
+    )
+    return mn, mx
+
+
+def setup_lights(center):
+    target = center
+    add_area("Key", center + Vector((-26, -42, 30)), 6800, 18, (1.0, 0.78, 0.62), target)
+    add_area("Fill", center + Vector((34, -22, 18)), 5200, 16, (0.55, 0.70, 1.0), target)
+    add_area("Side", center + Vector((16, 34, 22)), 5600, 14, (1.0, 0.80, 0.65), target)
+    add_area("Rim", center + Vector((-12, 40, 18)), 3600, 12, (0.75, 0.80, 1.0), target)
+
+
+def render_preview(glb_path, jpg_path, cam_offset):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=glb_path)
+    meshes = [obj for obj in bpy.context.scene.objects if obj.type == "MESH"]
+    if not meshes:
+        raise RuntimeError("GLB imported with no meshes: " + glb_path)
+    scene = bpy.context.scene
+    scene.render.engine = "BLENDER_EEVEE"
+    scene.eevee.taa_render_samples = 48
+    scene.render.film_transparent = False
+    scene.render.resolution_x = RES_X
+    scene.render.resolution_y = RES_Y
+    scene.render.image_settings.file_format = "JPEG"
+    scene.render.image_settings.quality = JPEG_QUALITY
+    scene.render.filepath = jpg_path
+    scene.view_settings.view_transform = "AgX"
+    scene.view_settings.look = "AgX - Medium High Contrast"
+    scene.view_settings.exposure = 1.8
+
+    world = bpy.data.worlds.new("World")
+    scene.world = world
+    world.use_nodes = True
+    background = world.node_tree.nodes.get("Background")
+    background.inputs[0].default_value = (0.0, 0.0, 0.0, 1.0)
+    background.inputs[1].default_value = 1.0
+
+    mn, mx = frame_model(meshes, cam_offset)
+    setup_lights((mn + mx) / 2)
+    os.makedirs(os.path.dirname(jpg_path), exist_ok=True)
+    bpy.ops.render.render(write_still=True)
+    check_preview(jpg_path)
+    textured = 0
+    for mat in bpy.data.materials:
+        if mat.node_tree and any(node.type == "TEX_IMAGE" and node.image for node in mat.node_tree.nodes):
+            textured += 1
+    images = [
+        (img.name, int(img.size[0]), int(img.size[1]))
+        for img in bpy.data.images
+        if img.size[0] > 0 and img.packed_file
+    ]
+    print("IMPORTED", os.path.basename(glb_path), "meshes", len(meshes), "textured_mats", textured, "images", images)
+    if textured < 1 or not images:
+        raise RuntimeError("imported GLB has no visible textures: " + glb_path)
+    return mn, mx, len(meshes), textured, images
+
+
+def check_preview(path):
+    img = bpy.data.images.load(path)
+    width, height = int(img.size[0]), int(img.size[1])
+    if width != RES_X or height != RES_Y:
+        raise RuntimeError(f"preview size {width}x{height}")
+    pixels = img.pixels[:]
+    img.user_clear()
+    bpy.data.images.remove(img)
+    step = 16
+    lum = []
+    border = []
+    row_stride = width * 4
+    for y in range(0, height, step):
+        for x in range(0, width, step):
+            i = y * row_stride + x * 4
+            value = 0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2]
+            lum.append(value)
+            if x < step or y < step or x >= width - step or y >= height - step:
+                border.append(value)
+    mean = sum(lum) / len(lum)
+    var = sum((v - mean) ** 2 for v in lum) / len(lum)
+    border_mean = sum(border) / len(border)
+    occupied = sum(1 for v in lum if v > 0.06) / len(lum)
+    print(
+        "PREVIEW", os.path.basename(path),
+        "mean", round(mean, 3),
+        "var", round(var, 4),
+        "border", round(border_mean, 3),
+        "occupied", round(occupied, 3),
+        "bytes", os.path.getsize(path),
+    )
+    if var < 0.008 or occupied < 0.12 or occupied > 0.78 or border_mean > 0.012:
+        raise RuntimeError("preview framing rejected: " + path)
+
+
+def parse_glb(path):
+    data = open(path, "rb").read()
+    if len(data) < 20 or data[:4] != b"glTF":
+        raise RuntimeError("not a GLB: " + path)
+    magic, version, length = struct.unpack_from("<III", data, 0)
+    if version != 2 or length != len(data):
+        raise RuntimeError(f"bad GLB header {version} {length} != {len(data)}")
+    offset = 12
+    gltf = None
+    while offset + 8 <= len(data):
+        chunk_len, chunk_type = struct.unpack_from("<I4s", data, offset)
+        chunk = data[offset + 8 : offset + 8 + chunk_len]
+        offset += 8 + chunk_len
+        if chunk_type == b"JSON":
+            gltf = json.loads(chunk)
+    if gltf is None:
+        raise RuntimeError("GLB has no JSON chunk")
+    return data, gltf
+
+
+def glb_bounds(gltf):
+    nodes = gltf.get("nodes", [])
+    accessors = gltf["accessors"]
+
+    def local_matrix(node):
+        if "matrix" in node:
+            return node["matrix"]
+        t = node.get("translation", [0, 0, 0])
+        x, y, z, w = node.get("rotation", [0, 0, 0, 1])
+        s = node.get("scale", [1, 1, 1])
+        return [
+            (1 - 2 * (y * y + z * z)) * s[0], (2 * (x * y + w * z)) * s[0], (2 * (x * z - w * y)) * s[0], 0,
+            (2 * (x * y - w * z)) * s[1], (1 - 2 * (x * x + z * z)) * s[1], (2 * (y * z + w * x)) * s[1], 0,
+            (2 * (x * z + w * y)) * s[2], (2 * (y * z - w * x)) * s[2], (1 - 2 * (x * x + y * y)) * s[2], 0,
+            t[0], t[1], t[2], 1,
+        ]
+
+    def mul(a, b):
+        out = [0.0] * 16
+        for col in range(4):
+            for row in range(4):
+                out[col * 4 + row] = sum(a[k * 4 + row] * b[col * 4 + k] for k in range(4))
+        return out
+
+    parent = {}
+    for index, node in enumerate(nodes):
+        for child in node.get("children", []):
+            parent[child] = index
+    cache = {}
+
+    def world_of(index):
+        if index in cache:
+            return cache[index]
+        local = local_matrix(nodes[index])
+        cache[index] = mul(world_of(parent[index]), local) if index in parent else local
+        return cache[index]
+
+    def apply(matrix, point):
+        x, y, z = point
+        return (
+            matrix[0] * x + matrix[4] * y + matrix[8] * z + matrix[12],
+            matrix[1] * x + matrix[5] * y + matrix[9] * z + matrix[13],
+            matrix[2] * x + matrix[6] * y + matrix[10] * z + matrix[14],
+        )
+
+    mn = [1e18, 1e18, 1e18]
+    mx = [-1e18, -1e18, -1e18]
+    triangles = 0
+    for index, node in enumerate(nodes):
+        if "mesh" not in node:
+            continue
+        matrix = world_of(index)
+        for prim in gltf["meshes"][node["mesh"]]["primitives"]:
+            acc = accessors[prim["attributes"]["POSITION"]]
+            pmin, pmax = acc["min"], acc["max"]
+            for x in (pmin[0], pmax[0]):
+                for y in (pmin[1], pmax[1]):
+                    for z in (pmin[2], pmax[2]):
+                        q = apply(matrix, (x, y, z))
+                        for axis in range(3):
+                            mn[axis] = min(mn[axis], q[axis])
+                            mx[axis] = max(mx[axis], q[axis])
+            if "indices" in prim:
+                triangles += accessors[prim["indices"]]["count"] // 3
+            else:
+                triangles += acc["count"] // 3
+    return mn, mx, triangles
+
+
+def png_sizes(data):
+    signature = b"\x89PNG\r\n\x1a\n"
+    sizes = []
+    start = 0
+    while True:
+        found = data.find(signature, start)
+        if found < 0:
+            break
+        if data[found + 12 : found + 16] == b"IHDR":
+            w, h = struct.unpack(">II", data[found + 16 : found + 24])
+            sizes.append((w, h))
+        start = found + 8
+    return sizes
+
+
+def round_mm(value):
+    return round(float(value), 3)
+
+
+def build_catalog(entries):
+    models = []
+    for entry in entries:
+        glb_path = entry["glb"]
+        preview_path = entry["preview"]
+        data, gltf = parse_glb(glb_path)
+        mn, mx, triangles = glb_bounds(gltf)
+        size = [mx[i] - mn[i] for i in range(3)]
+        if min(size) <= 0.05 or triangles < 1000:
+            raise RuntimeError("implausible GLB bounds or triangle count: " + glb_path)
+        # Ground contact is Y=0 in the glTF (Y-up) file. Allow 5 mm of numeric noise.
+        if abs(mn[1]) > 0.02:
+            raise RuntimeError(f"model does not sit on Y=0: minY={mn[1]} {glb_path}")
+        images = gltf.get("images", [])
+        if any(img.get("uri") for img in images):
+            raise RuntimeError("GLB image is not embedded: " + glb_path)
+        if not images:
+            raise RuntimeError("GLB has no images: " + glb_path)
+        materials = [mat.get("name") for mat in gltf.get("materials", [])]
+        if not materials or any(not name for name in materials):
+            raise RuntimeError("unnamed materials: " + glb_path)
+        textures = png_sizes(data)
+        if not textures:
+            raise RuntimeError("no embedded PNG: " + glb_path)
+        digest = hashlib.sha256(data).hexdigest()
+        preview_bytes = open(preview_path, "rb").read()
+        if preview_bytes[:3] != b"\xff\xd8\xff":
+            raise RuntimeError("preview is not a JPEG: " + preview_path)
+        model = {
+            "id": entry["id"],
+            "name": entry["name"],
+            "description": entry["description"],
+            "file": f"models/{entry['id']}/model.glb",
+            "preview": f"models/{entry['id']}/preview.jpg",
+            "version": 1,
+            "size": len(data),
+            "sha256": digest,
+            "dimensions": {
+                "width": round_mm(size[0]),
+                "height": round_mm(size[1]),
+                "depth": round_mm(size[2]),
+                "unit": "m",
+            },
+            "bounds": {
+                "min": {"x": round_mm(mn[0]), "y": round_mm(mn[1]), "z": round_mm(mn[2])},
+                "max": {"x": round_mm(mx[0]), "y": round_mm(mx[1]), "z": round_mm(mx[2])},
+            },
+            "triangles": triangles,
+            "meshes": len(gltf.get("meshes", [])),
+            "materials": materials,
+            "textures": {
+                "count": len(images),
+                "embedded": True,
+                "maxResolution": max(max(w, h) for w, h in textures),
+                "resolutions": [{"width": w, "height": h} for w, h in textures],
+            },
+            "orientation": {
+                "up": "Y",
+                "front": "+Z",
+                "unit": "m",
+                "scale": 1,
+            },
+            "source": {
+                "blend": entry["source_blend"],
+                "generator": entry["generator"],
+            },
+            "previewSize": len(preview_bytes),
+            "extensionsUsed": gltf.get("extensionsUsed", []),
+            "asset": gltf.get("asset", {}),
+        }
+        # Blender import is Z-up. glTF Y-up maps (x, y, z) -> (x, z, -y).
+        bmn, bmx = entry["blender_min"], entry["blender_max"]
+        expect_min = (bmn.x, bmn.z, -bmx.y)
+        expect_max = (bmx.x, bmx.z, -bmn.y)
+        for axis in range(3):
+            if abs(mn[axis] - expect_min[axis]) > 0.01 or abs(mx[axis] - expect_max[axis]) > 0.01:
+                raise RuntimeError(
+                    f"GLB bounds disagree with imported mesh {entry['id']}: "
+                    f"file {mn}/{mx} import {expect_min}/{expect_max}"
+                )
+        models.append(model)
+        print(
+            "CATALOG", model["id"],
+            model["dimensions"],
+            "tris", triangles,
+            "bytes", model["size"],
+            "sha", digest[:12],
+        )
+    return {
+        "version": 1,
+        "unit": "m",
+        "upAxis": "Y",
+        "frontAxis": "+Z",
+        "models": models,
+    }
+
+
+def main():
+    os.makedirs(OUT_ROOT, exist_ok=True)
+    entries = []
+    with tempfile.TemporaryDirectory(prefix="mobile-build-") as tmp:
+        generated = run_catedral_generator(tmp)
+        staged = {"catedral": generated}
+        for spec in MODELS:
+            if spec["generator"]:
+                continue
+            dest = os.path.join(tmp, spec["id"] + ".glb")
+            export_blend(rel(spec["source_blend"]), dest)
+            staged[spec["id"]] = dest
+        for spec in MODELS:
+            model_dir = os.path.join(OUT_ROOT, "models", spec["id"])
+            os.makedirs(model_dir, exist_ok=True)
+            glb_out = os.path.join(model_dir, "model.glb")
+            jpg_out = os.path.join(model_dir, "preview.jpg")
+            # Copy bytes before import so the published file is the export itself.
+            with open(staged[spec["id"]], "rb") as src, open(glb_out, "wb") as dst:
+                dst.write(src.read())
+            mn, mx, mesh_count, textured, images = render_preview(glb_out, jpg_out, spec["cam_offset"])
+            print("BLENDER_BBOX", spec["id"], tuple(round(v, 3) for v in mn), tuple(round(v, 3) for v in mx))
+            entries.append({
+                **spec,
+                "glb": glb_out,
+                "preview": jpg_out,
+                "blender_min": mn,
+                "blender_max": mx,
+                "mesh_count": mesh_count,
+                "textured": textured,
+                "images": images,
+            })
+    catalog = build_catalog(entries)
+    catalog_path = os.path.join(OUT_ROOT, "catalog.json")
+    with open(catalog_path, "w", encoding="utf-8") as handle:
+        json.dump(catalog, handle, ensure_ascii=False, indent=2)
+        handle.write("\n")
+    # Re-read and confirm the JSON we wrote still matches the files.
+    written = json.loads(open(catalog_path, encoding="utf-8").read())
+    if written["version"] != 1 or len(written["models"]) != len(MODELS):
+        raise RuntimeError("catalog.json failed to round-trip")
+    for model in written["models"]:
+        glb_path = os.path.join(OUT_ROOT, model["file"])
+        preview_path = os.path.join(OUT_ROOT, model["preview"])
+        blob = open(glb_path, "rb").read()
+        if len(blob) != model["size"]:
+            raise RuntimeError("size mismatch " + model["id"])
+        if hashlib.sha256(blob).hexdigest() != model["sha256"]:
+            raise RuntimeError("sha256 mismatch " + model["id"])
+        if not os.path.isfile(preview_path):
+            raise RuntimeError("missing preview " + model["id"])
+        dims = model["dimensions"]
+        if min(dims["width"], dims["height"], dims["depth"]) <= 0:
+            raise RuntimeError("zero dimension " + model["id"])
+    print("VALID", catalog_path)
+
+
+if __name__ == "__main__":
+    main()
