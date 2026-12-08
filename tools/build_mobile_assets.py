@@ -2,7 +2,8 @@
 
 Regenerates Catedral with its Python generator, exports Concepción and
 Loma de Quito from their .blend files (those folders have no generator),
-writes embedded GLB files, catalog previews and catalog.json.
+copies the Municipio Riobamba glTF its builder already wrote, and writes
+embedded GLB files, catalog previews and catalog.json.
 
 Run from the repository root:
 
@@ -16,6 +17,7 @@ Headless EEVEE needs a Vulkan device. On a machine without a GPU, lavapipe
 import hashlib
 import json
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -67,6 +69,21 @@ MODELS = [
         "generator": None,
         # Right elevation is the detailed one; the left wall is intentionally flat.
         "cam_offset": (0.95, -1.1, 0.52),
+    },
+    {
+        "id": "municipio-riobamba",
+        "name": "Municipio de Riobamba",
+        "description": (
+            "Miniatura del Municipio de Riobamba. Fachada recta de diez arcos "
+            "con logia rehundida, costado expuesto de dieciséis vanos, cubierta "
+            "de teja a cuatro aguas y dos patios abiertos."
+        ),
+        "source_blend": "municipio-riobamba/municipio-riobamba.blend",
+        "generator": "municipio-riobamba/source/build_municipio.py",
+        # Already glTF 2.0, Y-up, meters, base on Y=0, facade +Z, textures embedded.
+        "published_glb": "municipio-riobamba/municipio-riobamba.glb",
+        # Exposed left wall and front arcade; right and rear are plain party walls.
+        "cam_offset": (-0.85, -1.0, 0.95),
     },
 ]
 
@@ -480,14 +497,23 @@ def main():
     os.makedirs(OUT_ROOT, exist_ok=True)
     entries = []
     with tempfile.TemporaryDirectory(prefix="mobile-build-") as tmp:
-        generated = run_catedral_generator(tmp)
-        staged = {"catedral": generated}
+        staged = {}
         for spec in MODELS:
-            if spec["generator"]:
+            if spec.get("published_glb"):
+                dest = os.path.join(tmp, spec["id"] + ".glb")
+                shutil.copyfile(rel(spec["published_glb"]), dest)
+                staged[spec["id"]] = dest
+        if "catedral" not in staged:
+            staged["catedral"] = run_catedral_generator(tmp)
+        for spec in MODELS:
+            if spec["id"] in staged or spec["generator"]:
                 continue
             dest = os.path.join(tmp, spec["id"] + ".glb")
             export_blend(rel(spec["source_blend"]), dest)
             staged[spec["id"]] = dest
+        missing = [spec["id"] for spec in MODELS if spec["id"] not in staged]
+        if missing:
+            raise RuntimeError("no GLB staged: " + ", ".join(missing))
         for spec in MODELS:
             model_dir = os.path.join(OUT_ROOT, "models", spec["id"])
             os.makedirs(model_dir, exist_ok=True)

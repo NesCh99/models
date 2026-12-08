@@ -1,12 +1,13 @@
 # models
 
-3D models for personal / project use. Each church keeps its original folder (Blender source, reference renders, photos). Android-ready binaries live under `mobile-assets/`.
+3D models for personal / project use. Each building keeps its original folder (Blender source, reference renders, photos). Android-ready binaries live under `mobile-assets/`.
 
 | Model | Path | Notes |
 | --- | --- | --- |
 | Concepción | [`concepcion/`](./concepcion) | Gothic Revival church (Iglesia de la Concepción). Source is the `.blend`; there is no Python generator. |
 | Loma de Quito | [`loma-de-quito/`](./loma-de-quito) | Neoclassical/Baroque church. Source is the `.blend`; there is no Python generator. |
 | Catedral | [`catedral/`](./catedral) | Colonial / Baroque-Renaissance cathedral. Rebuilt by `catedral/source/make_catedral.py`. |
+| Municipio | [`municipio-riobamba/`](./municipio-riobamba) | Municipal building. Rebuilt by `municipio-riobamba/source/build_municipio.py`. `municipio-riobamba.glb` is the glTF already exported for the catalog. |
 
 ## Mobile assets
 
@@ -22,6 +23,8 @@ mobile-assets/
     concepcion/preview.jpg
     loma-de-quito/model.glb
     loma-de-quito/preview.jpg
+    municipio-riobamba/model.glb
+    municipio-riobamba/preview.jpg
 ```
 
 `catalog.json` (version 1) is generated from the files. Per model it records id, name, description, paths, version, byte size, sha256, the measured axis-aligned bounding box (`dimensions` and `bounds`, meters), triangle and mesh counts, materials, and embedded texture resolutions. Do not hand-edit those measured fields.
@@ -49,11 +52,13 @@ What the script does:
 
 2. **Concepción and Loma de Quito.** Opens each `.blend` and exports glTF binary with the same settings as the Catedral script: `GLB`, Y-up, modifiers applied, cameras and lights omitted, textures embedded. Nothing in those two folders is a Python generator; do not invent one.
 
-3. Imports every GLB, checks that materials and packed textures come back, renders `preview.jpg` (1280×800 JPEG of that GLB), and rewrites `catalog.json` from the bytes on disk (size, sha256, bounding box). The script exits non-zero if a file is empty, an image is external, the model does not sit on Y=0, or a preview is cropped or blank.
+3. **Municipio de Riobamba.** Copies `municipio-riobamba/municipio-riobamba.glb`. That file is already glTF 2.0, Y-up, in meters, with the base on Y=0, the facade toward +Z, and textures embedded. The script does not rebuild it.
+
+4. Imports every GLB, checks that materials and packed textures come back, renders `preview.jpg` (1280×800 JPEG of that GLB), and rewrites `catalog.json` from the bytes on disk (size, sha256, bounding box). The script exits non-zero if a file is empty, an image is external, the model does not sit on Y=0, or a preview is cropped or blank.
 
 ## Add a model
 
 1. Create `<id>/` with a Blender 5.2 file in meters (`scene.unit_settings.scale_length = 1`), Z-up, the base on Z=0, and the facade toward -Y. Pack textures into the file. Keep the real building only: no ground, sky, or street.
 2. If the model is procedural, put the Blender Python entry point in `<id>/source/` and teach `tools/build_mobile_assets.py` to run it. Otherwise the `.blend` is the source.
-3. Add an entry to `MODELS` in `tools/build_mobile_assets.py` (`id`, `name`, `description`, `source_blend`, `generator` or `null`, `cam_offset`).
+3. Add an entry to `MODELS` in `tools/build_mobile_assets.py` (`id`, `name`, `description`, `source_blend`, `generator` or `null`, `cam_offset`). If the folder already contains the publishable glTF, also set `published_glb` to that path so the script copies those bytes.
 4. Re-run the script above. Commit `mobile-assets/` only after the script prints `VALID`.

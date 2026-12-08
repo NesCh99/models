@@ -297,6 +297,137 @@
         "generator": "Khronos glTF Blender I/O v5.2.42",
         "version": "2.0"
       }
+    },
+    {
+      "id": "municipio-riobamba",
+      "name": "Municipio de Riobamba",
+      "description": "Miniatura del Municipio de Riobamba. Fachada recta de diez arcos con logia rehundida, costado expuesto de dieciséis vanos, cubierta de teja a cuatro aguas y dos patios abiertos.",
+      "file": "models/municipio-riobamba/model.glb",
+      "preview": "models/municipio-riobamba/preview.jpg",
+      "version": 1,
+      "size": 8558240,
+      "sha256": "9ba5448205cdce5a942535992e280af352f28782692b2115b207b03b7a023907",
+      "dimensions": {
+        "width": 35.887,
+        "height": 11.56,
+        "depth": 34.591,
+        "unit": "m"
+      },
+      "bounds": {
+        "min": {
+          "x": -18.265,
+          "y": 0.0,
+          "z": -33.686
+        },
+        "max": {
+          "x": 17.622,
+          "y": 11.56,
+          "z": 0.905
+        }
+      },
+      "triangles": 67997,
+      "meshes": 29,
+      "materials": [
+        "Gray-brown ashlar",
+        "Ivory painted masonry",
+        "Warm-white mouldings",
+        "Ochre plaster",
+        "Crest - bronze",
+        "Dark timber",
+        "Inset timber",
+        "Recess plaster",
+        "Weathered flashing",
+        "Window glazing",
+        "Window glazing warm",
+        "Gray painted timber",
+        "Iron lettering",
+        "Crest - blue rim",
+        "Crest - laurel",
+        "Crest - pale metal",
+        "Crest - wine enamel",
+        "Clay ridge cap",
+        "Weathered clay tile",
+        "Party wall render"
+      ],
+      "textures": {
+        "count": 14,
+        "embedded": true,
+        "maxResolution": 512,
+        "resolutions": [
+          {
+            "width": 512,
+            "height": 512
+          },
+          {
+            "width": 512,
+            "height": 512
+          },
+          {
+            "width": 256,
+            "height": 256
+          },
+          {
+            "width": 256,
+            "height": 256
+          },
+          {
+            "width": 256,
+            "height": 256
+          },
+          {
+            "width": 256,
+            "height": 256
+          },
+          {
+            "width": 256,
+            "height": 256
+          },
+          {
+            "width": 256,
+            "height": 256
+          },
+          {
+            "width": 256,
+            "height": 256
+          },
+          {
+            "width": 512,
+            "height": 512
+          },
+          {
+            "width": 512,
+            "height": 512
+          },
+          {
+            "width": 512,
+            "height": 512
+          },
+          {
+            "width": 512,
+            "height": 512
+          },
+          {
+            "width": 256,
+            "height": 256
+          }
+        ]
+      },
+      "orientation": {
+        "up": "Y",
+        "front": "+Z",
+        "unit": "m",
+        "scale": 1
+      },
+      "source": {
+        "blend": "municipio-riobamba/municipio-riobamba.blend",
+        "generator": "municipio-riobamba/source/build_municipio.py"
+      },
+      "previewSize": 100690,
+      "extensionsUsed": [],
+      "asset": {
+        "generator": "Khronos glTF Blender I/O v5.2.40",
+        "version": "2.0"
+      }
     }
   ]
 }
