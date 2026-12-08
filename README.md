@@ -8,6 +8,7 @@
 | Loma de Quito | [`loma-de-quito/`](./loma-de-quito) | Neoclassical/Baroque church. Source is the `.blend`; there is no Python generator. |
 | Catedral | [`catedral/`](./catedral) | Colonial / Baroque-Renaissance cathedral. Rebuilt by `catedral/source/make_catedral.py`. |
 | Municipio | [`municipio-riobamba/`](./municipio-riobamba) | Municipal building. Rebuilt by `municipio-riobamba/source/build_municipio.py`. `municipio-riobamba.glb` is the glTF already exported for the catalog. |
+| Parque Sucre | [`parque-sucre/`](./parque-sucre) | Park interior, Riobamba. North is +Y. Rebuilt by `parque-sucre/source/make_parque_sucre.py`. |
 
 ## Mobile assets
 
