@@ -156,12 +156,13 @@ def export_blend(blend_path, glb_path):
         raise RuntimeError("export failed: " + glb_path)
 
 
-def world_bbox(meshes):
+def world_bbox(meshes, *, use_vertices=False):
     mn = Vector((1e9, 1e9, 1e9))
     mx = Vector((-1e9, -1e9, -1e9))
     for obj in meshes:
-        for corner in obj.bound_box:
-            world = obj.matrix_world @ Vector(corner)
+        points = (v.co for v in obj.data.vertices) if use_vertices else map(Vector, obj.bound_box)
+        for point in points:
+            world = obj.matrix_world @ point
             mn.x, mn.y, mn.z = min(mn.x, world.x), min(mn.y, world.y), min(mn.z, world.z)
             mx.x, mx.y, mx.z = max(mx.x, world.x), max(mx.y, world.y), max(mx.z, world.z)
     return mn, mx
@@ -278,6 +279,7 @@ def render_preview(glb_path, jpg_path, cam_offset):
     print("IMPORTED", os.path.basename(glb_path), "meshes", len(meshes), "textured_mats", textured, "images", images)
     if textured < 1 or not images:
         raise RuntimeError("imported GLB has no visible textures: " + glb_path)
+    mn, mx = world_bbox(meshes, use_vertices=True)
     return mn, mx, len(meshes), textured, images
 
 
@@ -325,20 +327,27 @@ def parse_glb(path):
         raise RuntimeError(f"bad GLB header {version} {length} != {len(data)}")
     offset = 12
     gltf = None
+    binary = None
     while offset + 8 <= len(data):
         chunk_len, chunk_type = struct.unpack_from("<I4s", data, offset)
-        chunk = data[offset + 8 : offset + 8 + chunk_len]
+        start = offset + 8
+        end = start + chunk_len
+        if end > len(data):
+            raise RuntimeError("GLB chunk extends beyond file: " + path)
         offset += 8 + chunk_len
         if chunk_type == b"JSON":
-            gltf = json.loads(chunk)
-    if gltf is None:
-        raise RuntimeError("GLB has no JSON chunk")
-    return data, gltf
+            gltf = json.loads(data[start:end])
+        elif chunk_type == b"BIN\0":
+            binary = memoryview(data)[start:end]
+    if gltf is None or binary is None:
+        raise RuntimeError("GLB is missing JSON or BIN chunk: " + path)
+    return data, gltf, binary
 
 
-def glb_bounds(gltf):
+def glb_bounds(gltf, binary):
     nodes = gltf.get("nodes", [])
     accessors = gltf["accessors"]
+    position = struct.Struct("<3f")
 
     def local_matrix(node):
         if "matrix" in node:
@@ -390,14 +399,20 @@ def glb_bounds(gltf):
         matrix = world_of(index)
         for prim in gltf["meshes"][node["mesh"]]["primitives"]:
             acc = accessors[prim["attributes"]["POSITION"]]
-            pmin, pmax = acc["min"], acc["max"]
-            for x in (pmin[0], pmax[0]):
-                for y in (pmin[1], pmax[1]):
-                    for z in (pmin[2], pmax[2]):
-                        q = apply(matrix, (x, y, z))
-                        for axis in range(3):
-                            mn[axis] = min(mn[axis], q[axis])
-                            mx[axis] = max(mx[axis], q[axis])
+            if acc["componentType"] != 5126 or acc["type"] != "VEC3" or "sparse" in acc:
+                raise RuntimeError("expected dense FLOAT VEC3 positions in the mobile GLB")
+            view = gltf["bufferViews"][acc["bufferView"]]
+            if view["buffer"] != 0:
+                raise RuntimeError("expected positions in the embedded GLB buffer")
+            start = view.get("byteOffset", 0) + acc.get("byteOffset", 0)
+            stride = view.get("byteStride", position.size)
+            # Transform actual positions: rotated local AABB corners can project
+            # outside the mesh and exaggerate its world-space dimensions.
+            for vertex in range(acc["count"]):
+                q = apply(matrix, position.unpack_from(binary, start + vertex * stride))
+                for axis in range(3):
+                    mn[axis] = min(mn[axis], q[axis])
+                    mx[axis] = max(mx[axis], q[axis])
             if "indices" in prim:
                 triangles += accessors[prim["indices"]]["count"] // 3
             else:
@@ -429,8 +444,8 @@ def build_catalog(entries):
     for entry in entries:
         glb_path = entry["glb"]
         preview_path = entry["preview"]
-        data, gltf = parse_glb(glb_path)
-        mn, mx, triangles = glb_bounds(gltf)
+        data, gltf, binary = parse_glb(glb_path)
+        mn, mx, triangles = glb_bounds(gltf, binary)
         size = [mx[i] - mn[i] for i in range(3)]
         if min(size) <= 0.05 or triangles < 1000:
             raise RuntimeError("implausible GLB bounds or triangle count: " + glb_path)
