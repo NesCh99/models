@@ -428,6 +428,114 @@
         "generator": "Khronos glTF Blender I/O v5.2.40",
         "version": "2.0"
       }
+    },
+    {
+      "id": "parque-sucre",
+      "name": "Parque Sucre",
+      "description": "El Parque Sucre de Riobamba, del bordillo hacia adentro, con sus jardines curvos, senderos de piedra y la fuente de Neptuno.",
+      "file": "models/parque-sucre/model.glb",
+      "preview": "models/parque-sucre/preview.jpg",
+      "version": 1,
+      "size": 30839740,
+      "sha256": "27a3df8f18cce713cb59582d46d22ebef826c6c6c15662a436141bf6642b76d8",
+      "dimensions": {
+        "width": 72.923,
+        "height": 18.104,
+        "depth": 71.021,
+        "unit": "m"
+      },
+      "bounds": {
+        "min": {
+          "x": -37.088,
+          "y": 0.0,
+          "z": -35.521
+        },
+        "max": {
+          "x": 35.835,
+          "y": 18.104,
+          "z": 35.5
+        }
+      },
+      "triangles": 637624,
+      "meshes": 255,
+      "materials": [
+        "Sucre | Mineral blue basin lining",
+        "Sucre | Dark moulded stone",
+        "Sucre | Dark turquoise mineral inset",
+        "Sucre | Shallow cyan water",
+        "Garden coping - dark andesite",
+        "Andesite - shaded vertical face",
+        "Sucre Furniture | Worn stone",
+        "Sucre Furniture | Kiosk iron",
+        "Sucre Furniture | Kiosk ribs",
+        "Sucre Furniture | Kiosk roof",
+        "Sucre Furniture | Kiosk display",
+        "Sucre | Pale tufa and rock mortar",
+        "Sucre | Weathered grey sculptural casting",
+        "Granite flags - grey, blue and warm ash",
+        "Fine cream stone inlay",
+        "Weathered quarry setts - seating bays",
+        "Sucre Furniture | Painted iron",
+        "Sucre Furniture | Lantern lens",
+        "Sucre Furniture | Stone",
+        "Close-cut turf - olive green with dry ochre patches",
+        "Compacted garden earth",
+        "Park vegetation | Foliage",
+        "Park vegetation | Wood",
+        "Sucre Furniture | Dark opening",
+        "Sucre Furniture | Column stone",
+        "Sucre Furniture | Relief shadow",
+        "Sucre Furniture | Lantern frame",
+        "Sucre | Open plumbing throats",
+        "Sucre | Grey trident casting",
+        "Blue-grey dressed insets",
+        "Perimeter curb - worn grey andesite",
+        "Muted oxide verge strip",
+        "Sucre | Grey andesite paving",
+        "Sucre Furniture | Seat blush",
+        "Sucre | Dark nozzle fittings",
+        "Sucre | Fine water and bubbles",
+        "Sucre | Subtle disturbed water"
+      ],
+      "textures": {
+        "count": 4,
+        "embedded": true,
+        "maxResolution": 1024,
+        "resolutions": [
+          {
+            "width": 1024,
+            "height": 1024
+          },
+          {
+            "width": 512,
+            "height": 512
+          },
+          {
+            "width": 1024,
+            "height": 1024
+          },
+          {
+            "width": 512,
+            "height": 512
+          }
+        ]
+      },
+      "orientation": {
+        "up": "Y",
+        "front": "+Z",
+        "unit": "m",
+        "scale": 1
+      },
+      "source": {
+        "blend": "parque-sucre/parque-sucre.blend",
+        "generator": "parque-sucre/source/make_parque_sucre.py"
+      },
+      "previewSize": 83886,
+      "extensionsUsed": [],
+      "asset": {
+        "generator": "Khronos glTF Blender I/O v5.2.40",
+        "version": "2.0"
+      }
     }
   ]
 }

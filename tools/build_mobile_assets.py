@@ -2,18 +2,22 @@
 
 Regenerates Catedral with its Python generator, exports Concepción and
 Loma de Quito from their .blend files (those folders have no generator),
-copies the Municipio Riobamba glTF its builder already wrote, and writes
-embedded GLB files, catalog previews and catalog.json.
+copies the publishable GLBs for Municipio Riobamba and Parque Sucre, and
+writes embedded GLB files, catalog previews and catalog.json.
 
 Run from the repository root:
 
     VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json \\
-    blender -b --gpu-backend vulkan --python tools/build_mobile_assets.py
+    blender -b --gpu-backend vulkan --python-exit-code 1 --python tools/build_mobile_assets.py
+
+Pass ``-- --model parque-sucre`` to update only the park's catalog entry and
+files in an existing catalog, preserving all other assets.
 
 Headless EEVEE needs a Vulkan device. On a machine without a GPU, lavapipe
 (mesa-vulkan-drivers) works. Cycles is not used.
 """
 
+import argparse
 import hashlib
 import json
 import os
@@ -85,6 +89,18 @@ MODELS = [
         # Exposed left wall and front arcade; right and rear are plain party walls.
         "cam_offset": (-0.85, -1.0, 0.95),
     },
+    {
+        "id": "parque-sucre",
+        "name": "Parque Sucre",
+        "description": (
+            "El Parque Sucre de Riobamba, del bordillo hacia adentro, "
+            "con sus jardines curvos, senderos de piedra y la fuente de Neptuno."
+        ),
+        "source_blend": "parque-sucre/parque-sucre.blend",
+        "generator": "parque-sucre/source/make_parque_sucre.py",
+        "published_glb": "parque-sucre/parque-sucre.glb",
+        "cam_offset": (0.79, -1.05, 1.24),
+    },
 ]
 
 
@@ -110,6 +126,18 @@ def run_catedral_generator(dest_dir):
     glb = os.path.join(dest_dir, "catedral.glb")
     if not os.path.isfile(glb):
         raise RuntimeError("Catedral generator did not write catedral.glb")
+    return glb
+
+
+def run_parque_sucre_generator(dest_dir, script):
+    subprocess.check_call(
+        [bpy.app.binary_path, "-b", "--python-exit-code", "1",
+         "--python", rel(script), "--", "--output-dir", dest_dir, "--geometry-only"],
+        cwd=ROOT,
+    )
+    glb = os.path.join(dest_dir, "parque-sucre.glb")
+    if not os.path.isfile(glb):
+        raise RuntimeError("Parque Sucre generator did not write parque-sucre.glb")
     return glb
 
 
@@ -414,6 +442,9 @@ def build_catalog(entries):
             raise RuntimeError("GLB image is not embedded: " + glb_path)
         if not images:
             raise RuntimeError("GLB has no images: " + glb_path)
+        extensions = set(gltf.get("extensionsUsed", []))
+        if extensions - {"KHR_texture_transform"}:
+            raise RuntimeError(f"unsupported mobile GLB extensions {extensions}: {glb_path}")
         materials = [mat.get("name") for mat in gltf.get("materials", [])]
         if not materials or any(not name for name in materials):
             raise RuntimeError("unnamed materials: " + glb_path)
@@ -493,35 +524,68 @@ def build_catalog(entries):
     }
 
 
-def main():
-    os.makedirs(OUT_ROOT, exist_ok=True)
+def verify_catalog_entry(model, root):
+    glb_path = os.path.join(root, model["file"])
+    preview_path = os.path.join(root, model["preview"])
+    with open(glb_path, "rb") as handle:
+        blob = handle.read()
+    if len(blob) != model["size"] or hashlib.sha256(blob).hexdigest() != model["sha256"]:
+        raise RuntimeError("GLB size or sha256 mismatch: " + model["id"])
+    if os.path.getsize(preview_path) != model["previewSize"]:
+        raise RuntimeError("preview size mismatch: " + model["id"])
+    dims = model["dimensions"]
+    if min(dims["width"], dims["height"], dims["depth"]) <= 0:
+        raise RuntimeError("zero dimension: " + model["id"])
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--model", choices=[m["id"] for m in MODELS])
+    parser.add_argument("--output-root", default=OUT_ROOT)
+    parser.add_argument("--published-glb", help="use a staged GLB for the selected model")
+    args = parser.parse_args(argv)
+    selected = [spec for spec in MODELS if not args.model or spec["id"] == args.model]
+    if args.published_glb and (not args.model or not selected[0].get("published_glb")):
+        parser.error("--published-glb requires --model with a configured published GLB")
+    if args.published_glb and not os.path.isfile(args.published_glb):
+        parser.error("--published-glb does not exist")
+    out_root = os.path.abspath(args.output_root)
+    os.makedirs(out_root, exist_ok=True)
+    catalog_path = os.path.join(out_root, "catalog.json")
+    retained = {}
+    if args.model:
+        with open(catalog_path, encoding="utf-8") as handle:
+            previous = json.load(handle)
+        if previous["version"] != 1:
+            raise RuntimeError("existing catalog version must be 1")
+        retained = {entry["id"]: entry for entry in previous["models"] if entry["id"] != args.model}
+        expected = {spec["id"] for spec in MODELS if spec["id"] != args.model}
+        if set(retained) != expected:
+            raise RuntimeError("existing catalog is incomplete; run a full build")
     entries = []
     with tempfile.TemporaryDirectory(prefix="mobile-build-") as tmp:
         staged = {}
-        for spec in MODELS:
-            if spec.get("published_glb"):
-                dest = os.path.join(tmp, spec["id"] + ".glb")
-                shutil.copyfile(rel(spec["published_glb"]), dest)
-                staged[spec["id"]] = dest
-        if "catedral" not in staged:
-            staged["catedral"] = run_catedral_generator(tmp)
-        for spec in MODELS:
-            if spec["id"] in staged or spec["generator"]:
-                continue
-            dest = os.path.join(tmp, spec["id"] + ".glb")
-            export_blend(rel(spec["source_blend"]), dest)
-            staged[spec["id"]] = dest
-        missing = [spec["id"] for spec in MODELS if spec["id"] not in staged]
-        if missing:
-            raise RuntimeError("no GLB staged: " + ", ".join(missing))
-        for spec in MODELS:
-            model_dir = os.path.join(OUT_ROOT, "models", spec["id"])
+        for spec in selected:
+            model_id = spec["id"]
+            dest = os.path.join(tmp, model_id + ".glb")
+            published = args.published_glb or (rel(spec["published_glb"]) if spec.get("published_glb") else None)
+            if published and os.path.isfile(published):
+                shutil.copyfile(published, dest)
+            elif model_id == "catedral":
+                dest = run_catedral_generator(tmp)
+            elif model_id == "parque-sucre":
+                dest = run_parque_sucre_generator(tmp, spec["generator"])
+            elif published:
+                raise RuntimeError("published GLB is missing: " + published)
+            else:
+                export_blend(rel(spec["source_blend"]), dest)
+            staged[model_id] = dest
+        for spec in selected:
+            model_dir = os.path.join(tmp, "models", spec["id"])
             os.makedirs(model_dir, exist_ok=True)
             glb_out = os.path.join(model_dir, "model.glb")
             jpg_out = os.path.join(model_dir, "preview.jpg")
-            # Copy bytes before import so the published file is the export itself.
-            with open(staged[spec["id"]], "rb") as src, open(glb_out, "wb") as dst:
-                dst.write(src.read())
+            shutil.copyfile(staged[spec["id"]], glb_out)
             mn, mx, mesh_count, textured, images = render_preview(glb_out, jpg_out, spec["cam_offset"])
             print("BLENDER_BBOX", spec["id"], tuple(round(v, 3) for v in mn), tuple(round(v, 3) for v in mx))
             entries.append({
@@ -534,30 +598,31 @@ def main():
                 "textured": textured,
                 "images": images,
             })
-    catalog = build_catalog(entries)
-    catalog_path = os.path.join(OUT_ROOT, "catalog.json")
-    with open(catalog_path, "w", encoding="utf-8") as handle:
+        catalog = build_catalog(entries)
+        by_id = {**retained, **{entry["id"]: entry for entry in catalog["models"]}}
+        catalog["models"] = [by_id[spec["id"]] for spec in MODELS]
+        for model in catalog["models"]:
+            verify_catalog_entry(model, out_root if model["id"] in retained else tmp)
+        for model in catalog["models"]:
+            if model["id"] in retained:
+                continue
+            for key in ("file", "preview"):
+                destination = os.path.join(out_root, model[key])
+                os.makedirs(os.path.dirname(destination), exist_ok=True)
+                shutil.copyfile(os.path.join(tmp, model[key]), destination + ".tmp")
+                os.replace(destination + ".tmp", destination)
+    with open(catalog_path + ".tmp", "w", encoding="utf-8") as handle:
         json.dump(catalog, handle, ensure_ascii=False, indent=2)
         handle.write("\n")
-    # Re-read and confirm the JSON we wrote still matches the files.
-    written = json.loads(open(catalog_path, encoding="utf-8").read())
+    with open(catalog_path + ".tmp", encoding="utf-8") as handle:
+        written = json.load(handle)
     if written["version"] != 1 or len(written["models"]) != len(MODELS):
         raise RuntimeError("catalog.json failed to round-trip")
     for model in written["models"]:
-        glb_path = os.path.join(OUT_ROOT, model["file"])
-        preview_path = os.path.join(OUT_ROOT, model["preview"])
-        blob = open(glb_path, "rb").read()
-        if len(blob) != model["size"]:
-            raise RuntimeError("size mismatch " + model["id"])
-        if hashlib.sha256(blob).hexdigest() != model["sha256"]:
-            raise RuntimeError("sha256 mismatch " + model["id"])
-        if not os.path.isfile(preview_path):
-            raise RuntimeError("missing preview " + model["id"])
-        dims = model["dimensions"]
-        if min(dims["width"], dims["height"], dims["depth"]) <= 0:
-            raise RuntimeError("zero dimension " + model["id"])
+        verify_catalog_entry(model, out_root)
+    os.replace(catalog_path + ".tmp", catalog_path)
     print("VALID", catalog_path)
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
