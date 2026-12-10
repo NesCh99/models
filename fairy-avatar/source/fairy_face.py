@@ -1,5 +1,7 @@
 """Layered portrait sculpture: painted porcelain, inset eyes, ears, and coiffure."""
 
+from mathutils import Matrix
+
 from fairy_geometry import *
 
 CX, CZ = .23, 3.78
@@ -42,23 +44,40 @@ def portraits(root, scratch):
     glint = material('Eye highlights | reflected mint','ADFFEF',rough=.31,glow=.36)
 
     def paint(u,v):
-        x,y,z = head_xyz(u,v)
+        x,_,z = head_xyz(u,v)
+        cheek_distance = abs(x-CX)
         front = smooth(.02,.85,cos(TAU*(u-.5)))
         c0 = mix(rgb('F4A581'),rgb('FFD7BD'),smooth(.02,.38,v))
         c0 = mix(c0,rgb('F2AF9D'), .34*smooth(.73,1,v))
-        for px,pz,wx,hz in ((-.37,3.54,.29,.145),(.88,3.44,.27,.15)):
-            k = exp(-((x-px)/wx)**2-((z-pz)/hz)**2)*front
-            c0 = mix(c0,rgb('EB706C'),.83*k)
-        for px,pz in ((-.51,3.56),(-.42,3.58),(-.32,3.55),(.78,3.48),(.9,3.46),(.98,3.49)):
-            k = exp(-((x-px)/.019)**2-((z-pz)/.016)**2)*front
+        blush = exp(-((cheek_distance-.612)/.28)**2-((z-3.49)/.15)**2)*front
+        c0 = mix(c0,rgb('EB706C'),.83*blush)
+        for px,pz in ((.727,3.51),(.632,3.53),(.542,3.50)):
+            k = exp(-((cheek_distance-px)/.019)**2-((z-pz)/.016)**2)*front
             c0 = mix(c0,rgb('D9816A'),.65*k)
-        nose = exp(-((x-.37)/.13)**2-((z-3.57)/.087)**2)*front
+        nose = exp(-((x-CX)/.13)**2-((z-3.56)/.087)**2)*front
         return mix(c0,rgb('F29378'),.58*nose)
 
     ph = image('01 Porcelain blush and freckles', 768,512,paint,scratch)
     head_mat = material('Porcelain | cheek and freckles',texture=ph,rough=.57,subsurface=.17)
     grid('Face and cranium | sculpted oval',112,96,head_xyz,head_mat,c)
-    ellipsoid('Neck',(.14,.11,2.88),(.244,.252,.36),skin,c)
+    ellipsoid('Neck',(CX,.11,2.88),(.244,.252,.36),skin,c)
+
+    mirror = Matrix(((-1,0,0,2*CX),(0,1,0,0),(0,0,1,0),(0,0,0,1)))
+
+    def mirror_features():
+        # Duplicate the fitted sculpt, including its UVs; fix winding after reflection.
+        for ob in list(c.objects):
+            if not ob.name.startswith('Left ') or 'catchlight' in ob.name:
+                continue
+            name='Right '+ob.name[5:]
+            new=ob.copy()
+            new.name=name
+            new.data=ob.data.copy()
+            new.data.name=name
+            new.data.transform(mirror)
+            new.data.flip_normals()
+            new.data.update()
+            c.objects.link(new)
 
     def eye_shape(x0,z0,w,h,ang,t,r=1.):
         dx = w*cos(t)*r
@@ -77,65 +96,67 @@ def portraits(root, scratch):
 
     iris = image('02 Teal radial iris and limbal ring',512,192,eye_art,scratch)
     iris_mat = material('Iris | emerald corona, sea-glass body, ink pupil',texture=iris,rough=.24,coat=.32)
-    for label,x0,z0,w,h,ang in (('Left',-.236,3.855,.313,.354,.17),('Right',.766,3.72,.295,.324,-.19)):
-        def almond(u,v):
-            x,z = eye_shape(x0,z0,w,h,ang,TAU*u,max(.00015,v))
-            return x,face_y(x,z)-.020-.067*(1-v*v),z
+    x0,z0,w,h,ang = CX-.492,3.7875,.306,.341,.145
+    iz = z0+.007
+    ri = w*.845
 
-        grid(label+' eye | pearl sclera',88,20,almond,white,c,flip=True)
-        ix,iz = x0+.018,z0+.007
-        ri = w*.845
+    def almond(u,v):
+        x,z = eye_shape(x0,z0,w,h,ang,TAU*u,max(.00015,v))
+        return x,face_y(x,z)-.020-.067*(1-v*v),z
 
-        def ir(u,v):
-            a = TAU*u
-            x,z = ix+ri*max(.00015,v)*cos(a), iz+ri*1.126*max(.00015,v)*sin(a)
-            return x,face_y(x,z)-.043-.059*(1-.47*v*v),z
+    def ir(u,v):
+        a = TAU*u
+        x,z = x0+ri*max(.00015,v)*cos(a), iz+ri*1.126*max(.00015,v)*sin(a)
+        return x,face_y(x,z)-.043-.059*(1-.47*v*v),z
 
-        grid(label+' eye | textured convex iris',112,20,ir,iris_mat,c,flip=True)
+    grid('Left eye | pearl sclera',88,20,almond,white,c,flip=True)
+    grid('Left eye | textured convex iris',112,20,ir,iris_mat,c,flip=True)
+    # Reflections come from the same world direction; they are not anatomical landmarks.
+    for label,ix in (('Left',x0),('Right',2*CX-x0)):
         for k,r,dx,dz,mat in ((1,.050,.072,.118,shine),(2,.015,.106,.064,shine),(3,.018,-.090,-.092,glint)):
             x,z = ix+dx,iz+dz
             v=sqrt((dx/ri)**2+(dz/(ri*1.126))**2)
             y=face_y(x,z)-.045-.059*(1-.47*v*v)
             ellipsoid(f'{label} eye | catchlight {k}',(x,y-.006,z),(r,.013,r*.93),mat,c,segments=20,rings=12)
-        pts = []
-        for i in range(49):
-            t = PI*i/48
-            x,z = eye_shape(x0,z0,w,h,ang,t)
-            outer = (1+cos(t)*(1 if label=='Right' else -1))/2
-            pts.append((x,face_y(x,z)-.026,z,.012+.028*sin(t)**.52+.009*outer))
-        stroke(label+' eye | calligraphic upper lid',pts,.02,lash,c,count=64,sides=12)
-        pts = []
-        for i in range(33):
-            t = PI+PI*i/32
-            x,z = eye_shape(x0,z0,w,h,ang,t)
-            pts.append((x,face_y(x,z)-.028,z,.006+.012*sin(PI*i/32)))
-        stroke(label+' eye | fine rose waterline',pts,.012,shadow,c,count=44)
-        sign = 1 if label=='Right' else -1
-        for n in range(3):
-            t = (.2+n*.16) if sign == 1 else (PI-.2-n*.16)
-            x,z = eye_shape(x0,z0,w,h,ang,t)
-            y=face_y(x,z)-.026
-            stroke(f'{label} eye | tapered lash {n+1}',
-                   [(x-sign*.024,y-.006,z-.013,.025),
-                    (x+sign*.025,y-.013,z+.013,.018),
-                    (x+sign*(.103-.010*n),y-.003,z+.051+.008*n,.0015)], .01, lash_tip,c,count=18)
 
-    for label,pts in [('Left',[(-.52,4.23),(-.395,4.30),(-.24,4.318),(-.102,4.264)]),
-                      ('Right',[(.544,4.176),(.663,4.213),(.781,4.213),(.874,4.176)])]:
-        stroke(label+' eyebrow',[(x,face_y(x,z)-.012,z,r) for (x,z),r in zip(pts,(.002,.022,.023,.003))],.02,brow,c)
-    x,z = .34,3.558
+    pts = []
+    for i in range(49):
+        t = PI*i/48
+        x,z = eye_shape(x0,z0,w,h,ang,t)
+        outer = (1-cos(t))/2
+        pts.append((x,face_y(x,z)-.026,z,.012+.028*sin(t)**.52+.009*outer))
+    stroke('Left eye | calligraphic upper lid',pts,.02,lash,c,count=64,sides=12)
+    pts = []
+    for i in range(33):
+        t = PI+PI*i/32
+        x,z = eye_shape(x0,z0,w,h,ang,t)
+        pts.append((x,face_y(x,z)-.028,z,.006+.012*sin(PI*i/32)))
+    stroke('Left eye | fine rose waterline',pts,.012,shadow,c,count=44)
+    for n in range(3):
+        x,z = eye_shape(x0,z0,w,h,ang,PI-.2-n*.16)
+        y=face_y(x,z)-.026
+        stroke(f'Left eye | tapered lash {n+1}',
+               [(x+.024,y-.006,z-.013,.025),(x-.025,y-.013,z+.013,.018),
+                (x-(.103-.010*n),y-.003,z+.051+.008*n,.0015)],.01,lash_tip,c,count=18)
+
+    pts = [(x0-.275,4.187),(x0-.149,4.254),(x0+.018,4.270),(x0+.157,4.226)]
+    stroke('Left eyebrow',[(x,face_y(x,z)-.012,z,r) for (x,z),r in zip(pts,(.002,.022,.023,.003))],.02,brow,c)
+    x,z = CX,3.558
     ellipsoid('Button nose',(x,face_y(x,z)-.017,z),(.086,.089,.057),skin_light,c)
     ellipsoid('Nose tip highlight',(x+.018,face_y(x,z)-.1,z+.02),(.021,.005,.009),nail,c,segments=18,rings=10)
 
-    top = [(.068,3.406),(.153,3.404),(.25,3.438),(.357,3.412),(.459,3.389)]
-    bottom = [(.068,3.406),(.158,3.290),(.257,3.234),(.369,3.275),(.459,3.389)]
+    def centered_outline(left, center_z):
+        return [(CX+dx,z) for dx,z in left]+[(CX,center_z)]+[(CX-dx,z) for dx,z in reversed(left)]
+
+    top = centered_outline([(-.202,3.397),(-.106,3.410)],3.435)
+    bottom = centered_outline([(-.202,3.397),(-.105,3.277)],3.237)
 
     def lips(u,v):
         x,z = mix(spline(bottom,u),spline(top,u),v)
         return x,face_y(x,z)-.015,z
 
     grid('Smile | sculpted open silhouette',46,12,lips,mouth,c,flip=False)
-    for label,points,radii in [('upper',top,(.003,.014,.015,.013,.003)),
+    for label,points,radii in [('upper',top,(.003,.014,.015,.014,.003)),
                               ('lower',bottom,(.003,.018,.023,.018,.003))]:
         stroke('Smile | '+label+' lip',[(x,face_y(x,z)-.023,z,r) for (x,z),r in zip(points,radii)],.012,pink,c,count=40)
 
@@ -145,33 +166,30 @@ def portraits(root, scratch):
             return x,face_y(x,z)-.025,z
         grid(name,24,7,fn,mat,c)
 
-    inner_art('Smile | small upper teeth',[(.152,3.41),(.228,3.428),(.29,3.426),(.367,3.406)],
-              [(.152,3.41),(.218,3.39),(.279,3.386),(.367,3.406)],tooth)
-    inner_art('Smile | curved tongue',[(.151,3.296),(.219,3.319),(.283,3.31),(.358,3.289)],
-              [(.151,3.296),(.231,3.251),(.282,3.247),(.358,3.289)],tongue)
-    for x,z in ((.075,3.406),(.447,3.39)):
-        ellipsoid('Smile | dimple',(x,face_y(x,z)-.012,z),(.025,.013,.016),mouth,c,segments=16,rings=10)
+    inner_art('Smile | small upper teeth',centered_outline([(-.111,3.410),(-.053,3.426)],3.432),
+              centered_outline([(-.111,3.410),(-.054,3.388)],3.383),tooth)
+    inner_art('Smile | curved tongue',centered_outline([(-.105,3.293),(-.046,3.317)],3.314),
+              centered_outline([(-.105,3.293),(-.055,3.259)],3.249),tongue)
+    x,z=CX-.195,3.397
+    ellipsoid('Left dimple',(x,face_y(x,z)-.012,z),(.025,.013,.016),mouth,c,segments=16,rings=10)
 
     inner_ear = material('Ear | rose concha','DB857D',rough=.63,subsurface=.13)
     ear_ridge = material('Ear | illuminated helix','FFC7A8',rough=.52,subsurface=.13)
-    for label,p in (
-            ('Left',[(-.6,.02,3.48,.186,.154),(-.82,-.008,3.55,.238,.163),
-                     (-1.12,-.059,3.68,.183,.111),(-1.39,-.08,3.87,.102,.069),(-1.56,-.075,3.993,.002,.003)]),
-            ('Right',[(1.052,-.015,3.38,.165,.135),(1.251,-.032,3.426,.182,.127),
-                      (1.48,-.064,3.502,.126,.094),(1.665,-.08,3.624,.074,.057),(1.795,-.07,3.7,.002,.002)])):
-        sweep(label+' ear | pointed shell',p,skin,c,count=40,sides=28)
-        # A shaped concha against the front of the outer shell; the pale edge rolls into it.
-        direction = 1 if label=='Right' else -1
-        upper = [(p[0][0]+direction*.095,p[0][1]-.148,p[0][2]+.031),
-                 (p[1][0],p[1][1]-.137,p[1][2]+.130),
-                 (p[2][0],p[2][1]-.095,p[2][2]+.103),
-                 (p[3][0]+direction*.038,p[3][1]-.050,p[3][2]+.039)]
-        lower = [(upper[0][0],upper[0][1],upper[0][2]),
-                 (p[1][0],p[1][1]-.154,p[1][2]-.107),
-                 (p[2][0]+direction*.03,p[2][1]-.098,p[2][2]-.065),upper[-1]]
-        grid(label+' ear | inset rose fold',34,10,lambda u,v: mix(spline(lower,u),spline(upper,u),v),inner_ear,c,flip=direction<0)
-        stroke(label+' ear | luminous upper rim',[(x,y-.014,z,r) for (x,y,z),r in zip(upper,(.012,.045,.032,.002))],
-               .03,ear_ridge,c,count=32)
+    p = [(CX-.828,.003,3.432,.175,.146),(CX-1.045,-.024,3.496,.210,.145),
+         (CX-1.301,-.062,3.603,.158,.104),(CX-1.525,-.080,3.759,.089,.062),
+         (CX-1.667,-.073,3.849,.002,.0025)]
+    sweep('Left ear | pointed shell',p,skin,c,count=40,sides=28)
+    # A shaped concha against the front of the outer shell; the pale edge rolls into it.
+    upper = [(p[0][0]-.095,p[0][1]-.144,p[0][2]+.031),
+             (p[1][0],p[1][1]-.132,p[1][2]+.119),
+             (p[2][0],p[2][1]-.091,p[2][2]+.096),
+             (p[3][0]-.038,p[3][1]-.047,p[3][2]+.039)]
+    lower = [upper[0],(p[1][0],p[1][1]-.135,p[1][2]-.097),
+             (p[2][0]-.03,p[2][1]-.092,p[2][2]-.063),upper[-1]]
+    grid('Left ear | inset rose fold',34,10,lambda u,v: mix(spline(lower,u),spline(upper,u),v),inner_ear,c,flip=True)
+    stroke('Left ear | luminous upper rim',[(x,y-.014,z,r) for (x,y,z),r in zip(upper,(.012,.044,.032,.002))],
+           .03,ear_ridge,c,count=32)
+    mirror_features()
     return skin,nail
 
 

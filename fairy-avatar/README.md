@@ -17,8 +17,11 @@ Run with Blender 5.2 in this folder:
 ```sh
 blender -b --python-exit-code 1 --python source/build_fairy.py -- --output-dir .
 blender -b --python-exit-code 1 --python source/validate_fairy.py -- .
+blender -b --python-exit-code 1 --python source/inspect_fairy_face.py -- fairy-avatar.blend
 ```
 
 For quick iteration, use `--draft --output-dir /path/to/scratch`. Add `--inspect-side` for an orthographic side inspection. After editing the Blender file, use `--reexport` to regenerate the optimized GLB without changing the editable mesh. The validator can render a fresh import in the studio scene with `--roundtrip-front /path/to/preview.png`.
+
+The face check measures actual mirrored vertices, pupil centers, and the painted cheeks across the cranium's midline. Add `--render /path/to/neutral-face.png` for a level, straight-on orthographic close-up under centered lighting. The hair, crown, cape, and pose are intentionally asymmetric.
 
 The geometry, texture artwork and studio setup are generated from the Python source. The original concept attachment is neither distributed nor embedded.
