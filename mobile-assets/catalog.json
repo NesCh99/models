@@ -164,12 +164,12 @@
       "file": "models/loma-de-quito/model.glb",
       "preview": "models/loma-de-quito/preview.jpg",
       "version": 1,
-      "size": 3794520,
-      "sha256": "e4983cb734d6a21f34ebd318e783639b90123bc80a584000c239c2d78cbe40ba",
+      "size": 3794416,
+      "sha256": "4c52d1de9e90abd2b12c9dcc974f1864ce34ccdaed572d80c15780e05ef9cbbf",
       "dimensions": {
         "width": 18.6,
         "height": 31.562,
-        "depth": 40.26,
+        "depth": 40.276,
         "unit": "m"
       },
       "bounds": {
@@ -181,7 +181,7 @@
         "max": {
           "x": 9.3,
           "y": 31.562,
-          "z": 19.36
+          "z": 19.376
         }
       },
       "triangles": 37498,
@@ -289,7 +289,7 @@
         "blend": "loma-de-quito/loma-de-quito.blend",
         "generator": null
       },
-      "previewSize": 68066,
+      "previewSize": 68109,
       "extensionsUsed": [
         "KHR_texture_transform"
       ],
