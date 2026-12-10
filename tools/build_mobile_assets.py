@@ -2,8 +2,9 @@
 
 Regenerates Catedral with its Python generator, exports Concepción and
 Loma de Quito from their .blend files (those folders have no generator),
-copies the publishable GLBs for Municipio Riobamba and Parque Sucre, and
-writes embedded GLB files, catalog previews and catalog.json.
+copies the publishable GLBs for Municipio Riobamba and Parque Sucre, seats
+the Fairy avatar on Y=0 without glTFast-unsupported extensions, and writes
+embedded GLB files, catalog previews and catalog.json.
 
 Run from the repository root:
 
@@ -100,6 +101,23 @@ MODELS = [
         "generator": "parque-sucre/source/make_parque_sucre.py",
         "published_glb": "parque-sucre/parque-sucre.glb",
         "cam_offset": (0.79, -1.05, 1.24),
+    },
+    {
+        "id": "fairy-avatar",
+        "name": "Fairy avatar",
+        "description": (
+            "Hada chibi estática y completamente tridimensional. Cuatro alas "
+            "texturizadas, cabello y rostro esculpidos, diadema con gemas, "
+            "capa tejida con forro, manos expresivas y un torso flotante con "
+            "cola rizada."
+        ),
+        "source_blend": "fairy-avatar/fairy-avatar.blend",
+        "generator": "fairy-avatar/source/build_fairy.py",
+        # Published GLB is already meters, Y-up, +Z front, textures embedded.
+        # adapt_fairy_mobile_glb seats the hover on Y=0 and drops extensions
+        # the mobile catalog does not accept. Front three-quarter, like the churches.
+        "published_glb": "fairy-avatar/fairy-avatar.glb",
+        "cam_offset": (-0.55, -1.35, 0.32),
     },
 ]
 
@@ -553,6 +571,85 @@ def verify_catalog_entry(model, root):
         raise RuntimeError("zero dimension: " + model["id"])
 
 
+def write_glb(path, gltf, binary):
+    payload = json.dumps(gltf, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    payload += b" " * ((-len(payload)) % 4)
+    blob = bytes(binary)
+    if len(blob) % 4:
+        blob += b"\x00" * ((-len(blob)) % 4)
+    total = 12 + 8 + len(payload) + 8 + len(blob)
+    with open(path, "wb") as handle:
+        handle.write(struct.pack("<4sII", b"glTF", 2, total))
+        handle.write(struct.pack("<I4s", len(payload), b"JSON"))
+        handle.write(payload)
+        handle.write(struct.pack("<I4s", len(blob), b"BIN\0"))
+        handle.write(blob)
+
+
+def adapt_fairy_mobile_glb(src, dest):
+    """Seat the published fairy on Y=0 and keep core glTF materials only.
+
+    ``fairy-avatar.glb`` is already meters, Y-up and +Z front, with embedded
+    PNGs and no cameras or lights. It hovers above the ground and lists
+    ``KHR_materials_clearcoat`` and ``KHR_materials_emissive_strength``. The
+    mobile catalog accepts neither. Root translations move the whole model
+    onto Y=0. Those extensions are removed; base color, emissive textures,
+    alpha and the binary buffer stay as published. The files under
+    ``fairy-avatar/`` are not modified.
+    """
+    _data, gltf, binary = parse_glb(src)
+    minimum, _maximum, _triangles = glb_bounds(gltf, binary)
+    delta = minimum[1]
+    if abs(delta) > 1e-8:
+        children = set()
+        for node in gltf.get("nodes", []):
+            children.update(node.get("children", []))
+        for index, node in enumerate(gltf.get("nodes", [])):
+            if index in children:
+                continue
+            translation = list(node.get("translation", [0.0, 0.0, 0.0]))
+            translation[1] -= delta
+            node["translation"] = translation
+    dropped = {"KHR_materials_clearcoat", "KHR_materials_emissive_strength"}
+    for material in gltf.get("materials", []):
+        extensions = material.get("extensions")
+        if not extensions:
+            continue
+        for name in dropped:
+            extensions.pop(name, None)
+        if not extensions:
+            material.pop("extensions", None)
+    used = [name for name in gltf.get("extensionsUsed", []) if name not in dropped]
+    if used:
+        gltf["extensionsUsed"] = used
+    else:
+        gltf.pop("extensionsUsed", None)
+    if "extensionsRequired" in gltf:
+        required = [name for name in gltf.get("extensionsRequired", []) if name not in dropped]
+        if required:
+            gltf["extensionsRequired"] = required
+        else:
+            gltf.pop("extensionsRequired", None)
+    write_glb(dest, gltf, binary)
+    _written, check, check_bin = parse_glb(dest)
+    minimum, maximum, triangles = glb_bounds(check, check_bin)
+    extensions = set(check.get("extensionsUsed", []))
+    if abs(minimum[1]) > 0.02:
+        raise RuntimeError(f"fairy mobile GLB is not on Y=0: minY={minimum[1]}")
+    if extensions - {"KHR_texture_transform"}:
+        raise RuntimeError(f"fairy mobile GLB still has unsupported extensions {extensions}")
+    if any(image.get("uri") for image in check.get("images", [])) or not check.get("images"):
+        raise RuntimeError("fairy mobile GLB lost its embedded images")
+    print(
+        "FAIRY_ADAPT",
+        "deltaY", round(delta, 6),
+        "minY", round(minimum[1], 6),
+        "size", [round(maximum[i] - minimum[i], 3) for i in range(3)],
+        "tris", triangles,
+        "ext", sorted(extensions),
+    )
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", choices=[m["id"] for m in MODELS])
@@ -584,7 +681,11 @@ def main(argv=None):
             model_id = spec["id"]
             dest = os.path.join(tmp, model_id + ".glb")
             published = args.published_glb or (rel(spec["published_glb"]) if spec.get("published_glb") else None)
-            if published and os.path.isfile(published):
+            if model_id == "fairy-avatar":
+                if not published or not os.path.isfile(published):
+                    raise RuntimeError("fairy published GLB is missing")
+                adapt_fairy_mobile_glb(published, dest)
+            elif published and os.path.isfile(published):
                 shutil.copyfile(published, dest)
             elif model_id == "catedral":
                 dest = run_catedral_generator(tmp)

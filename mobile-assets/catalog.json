@@ -536,6 +536,170 @@
         "generator": "Khronos glTF Blender I/O v5.2.40",
         "version": "2.0"
       }
+    },
+    {
+      "id": "fairy-avatar",
+      "name": "Fairy avatar",
+      "description": "Hada chibi estática y completamente tridimensional. Cuatro alas texturizadas, cabello y rostro esculpidos, diadema con gemas, capa tejida con forro, manos expresivas y un torso flotante con cola rizada.",
+      "file": "models/fairy-avatar/model.glb",
+      "preview": "models/fairy-avatar/preview.jpg",
+      "version": 1,
+      "size": 9330100,
+      "sha256": "e83328af6a18eba9ddc7dd143e34bdf7af12786c7f41669fd051a5df83166ead",
+      "dimensions": {
+        "width": 5.253,
+        "height": 6.027,
+        "depth": 2.251,
+        "unit": "m"
+      },
+      "bounds": {
+        "min": {
+          "x": -2.753,
+          "y": 0.0,
+          "z": -1.154
+        },
+        "max": {
+          "x": 2.5,
+          "y": 6.027,
+          "z": 1.097
+        }
+      },
+      "triangles": 242437,
+      "meshes": 66,
+      "materials": [
+        "Amber plume | feather vane",
+        "Porcelain | tip of nose",
+        "Amber plume | illuminated quill",
+        "Gem | luminous turquoise",
+        "Gold | polished wire",
+        "Gold | recessed bronze",
+        "Gold | satin 18k",
+        "Turquoise plume | illuminated quill",
+        "Vermilion plume | illuminated quill",
+        "Gem | pomegranate enamel",
+        "Gem | golden opal",
+        "Gem | blue spinel",
+        "Gold | soft enamel honey",
+        "Porcelain | cheek and freckles",
+        "Gem | deep lagoon",
+        "Gem | pale mint facets",
+        "Wings | inner honey-gold cartilage",
+        "Wings | luminous gold filigree",
+        "Wings | tiny warm opaline eyespots",
+        "Pearlescent nails",
+        "Porcelain | warm peach",
+        "Hover body | softly emissive pearl",
+        "Lower wings | double-sided translucent gold",
+        "Brow | mauve taupe",
+        "Ear | illuminated helix",
+        "Ear | rose concha",
+        "Eye highlights | limelight",
+        "Eye highlights | reflected mint",
+        "Eye white | warm alabaster",
+        "Ink | aubergine lashes",
+        "Ink | plum-black eyelid",
+        "Iris | emerald corona, sea-glass body, ink pupil",
+        "Lip | toasted rose",
+        "Smile | burgundy interior",
+        "Waterline | dark petal",
+        "Moon-white silk | faded lavender undercoat",
+        "Moon-white silk | flyaway sheen",
+        "Moon-white silk | tonal ribbon 1",
+        "Moon-white silk | tonal ribbon 2",
+        "Moon-white silk | tonal ribbon 3",
+        "Moon-white silk | tonal ribbon 4",
+        "Smile | rose tongue",
+        "Smile | ivory",
+        "Tail | warm white note",
+        "Tail | thin auric current",
+        "Turquoise plume | feather vane",
+        "Upper wings | double-sided translucent gold",
+        "Vermilion plume | feather vane",
+        "Wings | antique-gold rooted hinge",
+        "Wings | moonstone hinge cabochon",
+        "Mantle | matte amber thread",
+        "Mantle | woven coral, teal and marigold",
+        "Mantle | deep mulberry satin lining"
+      ],
+      "textures": {
+        "count": 14,
+        "embedded": true,
+        "maxResolution": 1536,
+        "resolutions": [
+          {
+            "width": 176,
+            "height": 320
+          },
+          {
+            "width": 768,
+            "height": 512
+          },
+          {
+            "width": 256,
+            "height": 384
+          },
+          {
+            "width": 480,
+            "height": 640
+          },
+          {
+            "width": 768,
+            "height": 384
+          },
+          {
+            "width": 512,
+            "height": 192
+          },
+          {
+            "width": 256,
+            "height": 128
+          },
+          {
+            "width": 256,
+            "height": 128
+          },
+          {
+            "width": 256,
+            "height": 128
+          },
+          {
+            "width": 256,
+            "height": 128
+          },
+          {
+            "width": 176,
+            "height": 320
+          },
+          {
+            "width": 768,
+            "height": 384
+          },
+          {
+            "width": 176,
+            "height": 320
+          },
+          {
+            "width": 1536,
+            "height": 768
+          }
+        ]
+      },
+      "orientation": {
+        "up": "Y",
+        "front": "+Z",
+        "unit": "m",
+        "scale": 1
+      },
+      "source": {
+        "blend": "fairy-avatar/fairy-avatar.blend",
+        "generator": "fairy-avatar/source/build_fairy.py"
+      },
+      "previewSize": 59101,
+      "extensionsUsed": [],
+      "asset": {
+        "generator": "Khronos glTF Blender I/O v5.2.40",
+        "version": "2.0"
+      }
     }
   ]
 }
