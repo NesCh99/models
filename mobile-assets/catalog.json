@@ -544,24 +544,24 @@
       "file": "models/fairy-avatar/model.glb",
       "preview": "models/fairy-avatar/preview.jpg",
       "version": 1,
-      "size": 9330100,
-      "sha256": "e83328af6a18eba9ddc7dd143e34bdf7af12786c7f41669fd051a5df83166ead",
+      "size": 9334904,
+      "sha256": "636b2184f8eb8b5d98dcbc751fda0e24741ce90db4fd4a1c139e28ef0def443a",
       "dimensions": {
-        "width": 5.253,
-        "height": 6.027,
-        "depth": 2.251,
+        "width": 1.482,
+        "height": 1.7,
+        "depth": 0.635,
         "unit": "m"
       },
       "bounds": {
         "min": {
-          "x": -2.753,
+          "x": -0.777,
           "y": 0.0,
-          "z": -1.154
+          "z": -0.326
         },
         "max": {
-          "x": 2.5,
-          "y": 6.027,
-          "z": 1.097
+          "x": 0.705,
+          "y": 1.7,
+          "z": 0.309
         }
       },
       "triangles": 242437,
@@ -694,7 +694,7 @@
         "blend": "fairy-avatar/fairy-avatar.blend",
         "generator": "fairy-avatar/source/build_fairy.py"
       },
-      "previewSize": 59101,
+      "previewSize": 58908,
       "extensionsUsed": [],
       "asset": {
         "generator": "Khronos glTF Blender I/O v5.2.40",

@@ -2,9 +2,9 @@
 
 Regenerates Catedral with its Python generator, exports Concepción and
 Loma de Quito from their .blend files (those folders have no generator),
-copies the publishable GLBs for Municipio Riobamba and Parque Sucre, seats
-the Fairy avatar on Y=0 without glTFast-unsupported extensions, and writes
-embedded GLB files, catalog previews and catalog.json.
+copies the publishable GLBs for Municipio Riobamba and Parque Sucre, scales
+the Fairy avatar to a 1.7 m guide on Y=0 without glTFast-unsupported
+extensions, and writes embedded GLB files, catalog previews and catalog.json.
 
 Run from the repository root:
 
@@ -114,9 +114,11 @@ MODELS = [
         "source_blend": "fairy-avatar/fairy-avatar.blend",
         "generator": "fairy-avatar/source/build_fairy.py",
         # Published GLB is already meters, Y-up, +Z front, textures embedded.
-        # adapt_fairy_mobile_glb seats the hover on Y=0 and drops extensions
-        # the mobile catalog does not accept. Front three-quarter, like the churches.
+        # adapt_fairy_mobile_glb scales it to a human guide, seats it on Y=0
+        # and drops extensions the mobile catalog does not accept.
         "published_glb": "fairy-avatar/fairy-avatar.glb",
+        # Full height on Y, beside catedral 28.481, concepcion 30.625, loma 31.562.
+        "guide_height": 1.7,
         "cam_offset": (-0.55, -1.35, 0.32),
     },
 ]
@@ -586,30 +588,71 @@ def write_glb(path, gltf, binary):
         handle.write(blob)
 
 
-def adapt_fairy_mobile_glb(src, dest):
-    """Seat the published fairy on Y=0 and keep core glTF materials only.
+def root_node_indexes(gltf):
+    children = set()
+    for node in gltf.get("nodes", []):
+        children.update(node.get("children", []))
+    return [index for index in range(len(gltf.get("nodes", []))) if index not in children]
+
+
+def scale_roots_about_origin(gltf, factor):
+    """Uniform scale of every root transform about the world origin.
+
+    Child nodes inherit it, so a hierarchy is scaled once. Mesh bytes stay
+    as published. A uniform factor commutes with rotation, so the facing
+    does not change.
+    """
+    for index in root_node_indexes(gltf):
+        node = gltf["nodes"][index]
+        if "matrix" in node:
+            matrix = list(node["matrix"])
+            for component in (0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14):
+                matrix[component] *= factor
+            node["matrix"] = matrix
+            continue
+        translation = list(node.get("translation", [0.0, 0.0, 0.0]))
+        node["translation"] = [component * factor for component in translation]
+        current = list(node.get("scale", [1.0, 1.0, 1.0]))
+        node["scale"] = [component * factor for component in current]
+
+
+def seat_roots_on_y0(gltf, binary):
+    minimum, _maximum, _triangles = glb_bounds(gltf, binary)
+    delta = minimum[1]
+    if abs(delta) <= 1e-8:
+        return delta
+    for index in root_node_indexes(gltf):
+        node = gltf["nodes"][index]
+        if "matrix" in node:
+            node["matrix"][13] -= delta
+            continue
+        translation = list(node.get("translation", [0.0, 0.0, 0.0]))
+        translation[1] -= delta
+        node["translation"] = translation
+    return delta
+
+
+def adapt_fairy_mobile_glb(src, dest, guide_height):
+    """Scale the published fairy to a human guide and keep core materials.
 
     ``fairy-avatar.glb`` is already meters, Y-up and +Z front, with embedded
-    PNGs and no cameras or lights. It hovers above the ground and lists
-    ``KHR_materials_clearcoat`` and ``KHR_materials_emissive_strength``. The
-    mobile catalog accepts neither. Root translations move the whole model
-    onto Y=0. Those extensions are removed; base color, emissive textures,
-    alpha and the binary buffer stay as published. The files under
+    PNGs and no cameras or lights. Its Y extent is several meters. A uniform
+    scale about the origin brings that extent to ``guide_height`` without
+    changing proportions or facing. Root translations then put the lowest
+    vertex on Y=0. ``KHR_materials_clearcoat`` and
+    ``KHR_materials_emissive_strength`` are removed; base color, emissive
+    textures, alpha and the binary buffer stay as published. The files under
     ``fairy-avatar/`` are not modified.
     """
     _data, gltf, binary = parse_glb(src)
-    minimum, _maximum, _triangles = glb_bounds(gltf, binary)
-    delta = minimum[1]
-    if abs(delta) > 1e-8:
-        children = set()
-        for node in gltf.get("nodes", []):
-            children.update(node.get("children", []))
-        for index, node in enumerate(gltf.get("nodes", [])):
-            if index in children:
-                continue
-            translation = list(node.get("translation", [0.0, 0.0, 0.0]))
-            translation[1] -= delta
-            node["translation"] = translation
+    minimum, maximum, _triangles = glb_bounds(gltf, binary)
+    source_size = [maximum[axis] - minimum[axis] for axis in range(3)]
+    source_height = source_size[1]
+    if source_height <= 0:
+        raise RuntimeError("fairy published GLB has no height")
+    factor = guide_height / source_height
+    scale_roots_about_origin(gltf, factor)
+    delta = seat_roots_on_y0(gltf, binary)
     dropped = {"KHR_materials_clearcoat", "KHR_materials_emissive_strength"}
     for material in gltf.get("materials", []):
         extensions = material.get("extensions")
@@ -634,17 +677,30 @@ def adapt_fairy_mobile_glb(src, dest):
     _written, check, check_bin = parse_glb(dest)
     minimum, maximum, triangles = glb_bounds(check, check_bin)
     extensions = set(check.get("extensionsUsed", []))
+    height = maximum[1] - minimum[1]
     if abs(minimum[1]) > 0.02:
         raise RuntimeError(f"fairy mobile GLB is not on Y=0: minY={minimum[1]}")
+    scaled = [maximum[axis] - minimum[axis] for axis in range(3)]
+    if abs(height - guide_height) > 0.001:
+        raise RuntimeError(f"fairy guide height {height} != {guide_height}")
+    for axis in range(3):
+        if abs(scaled[axis] / height - source_size[axis] / source_height) > 1e-6:
+            raise RuntimeError(
+                f"fairy scale is not uniform on axis {axis}: "
+                f"{scaled[axis]} from {source_size[axis]}"
+            )
     if extensions - {"KHR_texture_transform"}:
         raise RuntimeError(f"fairy mobile GLB still has unsupported extensions {extensions}")
     if any(image.get("uri") for image in check.get("images", [])) or not check.get("images"):
         raise RuntimeError("fairy mobile GLB lost its embedded images")
     print(
         "FAIRY_ADAPT",
+        "scale", f"{factor:.12f}",
+        "source_height", round(source_height, 6),
+        "height", round(height, 6),
         "deltaY", round(delta, 6),
         "minY", round(minimum[1], 6),
-        "size", [round(maximum[i] - minimum[i], 3) for i in range(3)],
+        "size", [round(value, 3) for value in scaled],
         "tris", triangles,
         "ext", sorted(extensions),
     )
@@ -684,7 +740,7 @@ def main(argv=None):
             if model_id == "fairy-avatar":
                 if not published or not os.path.isfile(published):
                     raise RuntimeError("fairy published GLB is missing")
-                adapt_fairy_mobile_glb(published, dest)
+                adapt_fairy_mobile_glb(published, dest, spec["guide_height"])
             elif published and os.path.isfile(published):
                 shutil.copyfile(published, dest)
             elif model_id == "catedral":

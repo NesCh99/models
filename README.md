@@ -62,7 +62,7 @@ What the script does:
 
 4. **Parque Sucre.** Copies `parque-sucre/parque-sucre.glb` when that publishable file is present. Same mobile rules as the Municipio file.
 
-5. **Fairy avatar.** Copies `fairy-avatar/fairy-avatar.glb` into the catalog build. That file is already glTF 2.0, Y-up, in meters, with the front toward +Z and textures embedded. The character hovers, so the script shifts its root translations until the lowest vertex is on Y=0. It also removes `KHR_materials_clearcoat` and `KHR_materials_emissive_strength`, which glTFast does not accept; base color, emissive textures, alpha and the binary buffer stay as published. Nothing under `fairy-avatar/` is rewritten.
+5. **Fairy avatar.** Copies `fairy-avatar/fairy-avatar.glb` into the catalog build. That file is already glTF 2.0, Y-up, in meters, with the front toward +Z and textures embedded. The script scales it uniformly about the origin until its Y extent is 1.7 m, a human guide beside the churches, then shifts the root translations until the lowest vertex is on Y=0. Proportions and facing stay as published. It also removes `KHR_materials_clearcoat` and `KHR_materials_emissive_strength`, which glTFast does not accept; base color, emissive textures, alpha and the binary buffer stay as published. Nothing under `fairy-avatar/` is rewritten.
 
 6. Imports every GLB, checks that materials and packed textures come back, renders `preview.jpg` (1280×800 JPEG of that GLB), and rewrites `catalog.json` from the bytes on disk (size, sha256, bounding box). The script exits non-zero if a file is empty, an image is external, the model does not sit on Y=0, or a preview is cropped or blank.
 
