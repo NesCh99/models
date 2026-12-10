@@ -9,6 +9,7 @@
 | Catedral | [`catedral/`](./catedral) | Colonial / Baroque-Renaissance cathedral. Rebuilt by `catedral/source/make_catedral.py`. |
 | Municipio | [`municipio-riobamba/`](./municipio-riobamba) | Municipal building. Rebuilt by `municipio-riobamba/source/build_municipio.py`. `municipio-riobamba.glb` is the glTF already exported for the catalog. |
 | Parque Sucre | [`parque-sucre/`](./parque-sucre) | Park interior, Riobamba. North is +Y. Rebuilt by `parque-sucre/source/make_parque_sucre.py`. |
+| Fairy avatar | [`fairy-avatar/`](./fairy-avatar) | Static chibi fairy. Source is `fairy-avatar/source/build_fairy.py`. `fairy-avatar.glb` is the glTF already exported for the catalog. |
 
 ## Mobile assets
 
@@ -26,6 +27,10 @@ mobile-assets/
     loma-de-quito/preview.jpg
     municipio-riobamba/model.glb
     municipio-riobamba/preview.jpg
+    parque-sucre/model.glb
+    parque-sucre/preview.jpg
+    fairy-avatar/model.glb
+    fairy-avatar/preview.jpg
 ```
 
 `catalog.json` (version 1) is generated from the files. Per model it records id, name, description, paths, version, byte size, sha256, the measured axis-aligned bounding box (`dimensions` and `bounds`, meters), triangle and mesh counts, materials, and embedded texture resolutions. Do not hand-edit those measured fields.
@@ -55,7 +60,11 @@ What the script does:
 
 3. **Municipio de Riobamba.** Copies `municipio-riobamba/municipio-riobamba.glb`. That file is already glTF 2.0, Y-up, in meters, with the base on Y=0, the facade toward +Z, and textures embedded. The script does not rebuild it.
 
-4. Imports every GLB, checks that materials and packed textures come back, renders `preview.jpg` (1280×800 JPEG of that GLB), and rewrites `catalog.json` from the bytes on disk (size, sha256, bounding box). The script exits non-zero if a file is empty, an image is external, the model does not sit on Y=0, or a preview is cropped or blank.
+4. **Parque Sucre.** Copies `parque-sucre/parque-sucre.glb` when that publishable file is present. Same mobile rules as the Municipio file.
+
+5. **Fairy avatar.** Copies `fairy-avatar/fairy-avatar.glb` into the catalog build. That file is already glTF 2.0, Y-up, in meters, with the front toward +Z and textures embedded. The script scales it uniformly about the origin until its Y extent is 1.7 m, a human guide beside the churches, then shifts the root translations until the lowest vertex is on Y=0. Proportions and facing stay as published. It also removes `KHR_materials_clearcoat` and `KHR_materials_emissive_strength`, which glTFast does not accept; base color, emissive textures, alpha and the binary buffer stay as published. Nothing under `fairy-avatar/` is rewritten.
+
+6. Imports every GLB, checks that materials and packed textures come back, renders `preview.jpg` (1280×800 JPEG of that GLB), and rewrites `catalog.json` from the bytes on disk (size, sha256, bounding box). The script exits non-zero if a file is empty, an image is external, the model does not sit on Y=0, or a preview is cropped or blank.
 
 ## Add a model
 
